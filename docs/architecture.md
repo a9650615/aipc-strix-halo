@@ -196,9 +196,11 @@ modules/<name>/
 | `rag-ingest` | Watcher daemons: desktop docs, code repos, browser, screen+OCR, email+calendar | disabled |
 | `memory-mem0` | mem0 server, LiteLLM integration | enabled |
 
-### Phase 3 — Voice (closed loop + peers)
+### Phase 3 — Voice (retired local service stack)
 
-Standing **closed loop** (always-on; not torn down by `aipc models use`):
+As of the `0023-retire-voice-stack` change, local voice systemd units are no
+longer shipped or enabled by the image. Module source remains for reference;
+the former always-on loop below is not active by default:
 
 ```text
 mic → SenseVoice :9001 → local intent (e.g. open portal) OR /chat :4100

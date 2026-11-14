@@ -2,6 +2,9 @@
 
 SenseVoice-Small STT service for short utterances (<10s).
 
+The server source remains for reference, but `aipc-voice-stt-sensevoice.service`
+is retired and no longer installed or enabled by the image.
+
 ## What it does
 
 - Runs `iic/SenseVoiceSmall` via `funasr.AutoModel` on CPU (see "Known
@@ -49,16 +52,11 @@ the service runs `uvicorn` directly from a venv at `/usr/lib/aipc-voice/venv`.
   - Model device: defaults to `cpu` (`AIPC_STT_DEVICE` env var overrides).
     NOT `cuda:0` by default — see "Known hardware ceiling" below, a real
     crash was found, not a hypothetical one.
-- `files/etc/systemd/system/aipc-voice-stt-sensevoice.service`: native
-  systemd unit (`Type=simple`, `ExecStart=.../venv/bin/uvicorn
-  aipc_stt_sensevoice.server:app --host 127.0.0.1 --port 9001`).
-  Sets `HSA_OVERRIDE_GFX_VERSION=11.5.1` directly in the unit (matches
-  `llm-ollama`/`llm-vllm`/`rag-embedder` quadlets — this repo's `env/`
-  directory only ships to `/etc/aipc/env.d/<module>/` for reference, it is
-  not sourced by systemd services) and `MODELSCOPE_CACHE=/var/lib/aipc-voice/models`.
+- The former `aipc-voice-stt-sensevoice.service` is retired and no longer
+  installed by the image. The server source remains in this module.
 - `post-install.sh`: build-time only — venv + pinned pip install,
   SELinux `bin_t` relabel of `…/venv/bin` (see below),
-  `mkdir -p /var/lib/aipc-voice/models`, `systemctl enable`. Does **not**
+  `mkdir -p /var/lib/aipc-voice/models`. Does **not**
   download model weights (no network-dependent runtime service in
   post-install per CLAUDE.md §8). `funasr.AutoModel` downloads
   `iic/SenseVoiceSmall` from ModelScope into `MODELSCOPE_CACHE` the first

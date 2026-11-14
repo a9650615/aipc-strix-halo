@@ -1,22 +1,18 @@
 #!/bin/sh
 set -eu
+this_dir="$(cd "$(dirname "$0")" && pwd)"
 # Static / light runtime
-if ! python3 - <<'PY'
+server="$this_dir/files/usr/lib/aipc-voice/aipc_audio_front/server.py"
+if ! python3 - "$server" <<'PY'
+import ast
 import sys
-sys.path.insert(0, "/usr/lib/aipc-voice")
-sys.path.insert(0, "/var/lib/aipc-voice/lib")
-from aipc_audio_front.server import self_test
-self_test()
+from pathlib import Path
+ast.parse(Path(sys.argv[1]).read_text())
 PY
 then
-  echo "voice-audio-front: self_test failed" >&2
+  echo "voice-audio-front: server.py syntax check failed" >&2
   exit 1
 fi
 
-if systemctl is-active --quiet aipc-voice-audio-front.service 2>/dev/null; then
-  curl -fsS -m 2 http://127.0.0.1:9010/healthz >/dev/null || {
-    echo "voice-audio-front: healthz failed while unit active" >&2
-    exit 1
-  }
-fi
+echo "voice-audio-front: static OK (unit retired)"
 exit 0

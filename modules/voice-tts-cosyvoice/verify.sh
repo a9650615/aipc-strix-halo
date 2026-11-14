@@ -5,10 +5,8 @@ this_dir="$(cd "$(dirname "$0")" && pwd)"
 fail() { echo "voice-tts-cosyvoice: $*" >&2; exit 1; }
 
 server="$this_dir/files/usr/lib/aipc-voice/aipc_tts_cosyvoice/server.py"
-unit="$this_dir/files/etc/systemd/system/aipc-voice-tts-cosyvoice.service"
 
 [ -f "$server" ] || fail "server.py missing"
-[ -f "$unit" ] || fail "systemd unit missing"
 
 # No fictitious container image under quadlet/ (the old scaffold lived there).
 if [ -d "$this_dir/quadlet" ]; then
@@ -17,12 +15,6 @@ fi
 
 python3 -c "import ast; ast.parse(open('$server').read())" \
   || fail "syntax error in server.py"
-
-grep -q '9880' "$unit" || fail "unit must bind port 9880"
-grep -q 'aipc-voice-tts-cosyvoice' "$unit" || fail "unit Description/name mismatch"
-grep -q 'AIPC_COSYVOICE_DEVICE=cpu' "$unit" || fail "unit must default device=cpu"
-grep -q 'Fun-CosyVoice3-0.5B-2512' "$unit" || fail "unit must point at CosyVoice3 model"
-grep -q 'Restart=on-failure' "$unit" || fail "unit must Restart=on-failure"
 
 if [ -f "$this_dir/.disabled" ]; then
   echo "voice-tts-cosyvoice: static OK; disabled (optional, awaiting hardware-verify)" >&2

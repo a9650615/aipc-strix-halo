@@ -79,7 +79,6 @@ aipc voice status          # includes ux-state + overlay + wake
 aipc voice ux              # current UX line + probes
 aipc voice ux set thinking "demo"
 aipc voice ptt             # same as 控制中心 (wake sock)
-aipc voice overlay start   # user unit aipc-voice-overlay
 aipc voice overlay ping    # control-plane health
 aipc voice overlay api set thinking --detail "agent…" --source hermes
 aipc voice overlay api hide
@@ -94,9 +93,9 @@ set_status("thinking", "working…", source="my-widget", priority=50)
 hide()
 ```
 
-`aipc-voice-overlay` (user session, PySide6) watches the status file **and**
-serves the control socket. Top-center glass card (pulsing orb + state + detail).
-Esc hides the panel only — does not cancel the pipeline.
+The `aipc-voice-overlay.service` user unit is retired and no longer shipped.
+The overlay source and control API remain in this module but are not started by
+the image.
 
 The helper reads `/etc/aipc/voice/hotkey` by default; the repo ships `F20` as
 the default shortcut. KDE autostart runs the binder inside the login session,

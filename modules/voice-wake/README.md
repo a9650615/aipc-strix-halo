@@ -1,6 +1,8 @@
 # voice-wake
 
-Always-on wake listener that triggers `aipc-voice-once`.
+The wake listener code remains for reference, but `aipc-voice-wake.service` and
+its drop-ins are retired and are no longer installed or enabled by the image.
+The listener does not start automatically.
 
 ## Current status: **phrase (custom)** default — fast start, low false positive
 

@@ -23,5 +23,3 @@ elif command -v chcon >/dev/null 2>&1; then
 fi
 
 mkdir -p /var/lib/aipc-voice/models
-
-systemctl enable aipc-voice-stt-sensevoice.service

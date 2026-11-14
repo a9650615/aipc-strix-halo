@@ -8,5 +8,3 @@ set -eu
 mkdir -p /var/lib/aipc-voice/persona
 mkdir -p /var/lib/aipc-voice/models/cosyvoice2
 mkdir -p /var/lib/aipc-voice/cosyvoice
-
-systemctl enable aipc-voice-tts-cosyvoice.service

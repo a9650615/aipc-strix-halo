@@ -54,15 +54,6 @@ grep -q 'AIPC_WAKE_ALLOW_FUZZY_PROMOTE=0' "$policy" || {
   echo "voice-wake: policy must lock fuzzy promote off" >&2
   exit 1
 }
-unit="$this_dir/files/etc/systemd/system/aipc-voice-wake.service"
-grep -q 'Conflicts=aipc-voice-mute.target' "$unit" || {
-  echo "voice-wake: unit must Conflict mute target" >&2
-  exit 1
-}
-grep -q 'wake-policy.env' "$unit" || {
-  echo "voice-wake: unit must reference wake-policy.env" >&2
-  exit 1
-}
 train="$this_dir/files/usr/bin/aipc-voice-train-wake"
 [ -f "$train" ] || {
   echo "voice-wake: missing train script" >&2

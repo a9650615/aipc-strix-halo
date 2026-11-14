@@ -96,6 +96,10 @@ python3 "$this_dir/files/etc/aipc/aipc-bluetooth-audio-recover" --self-test >/de
     echo "voice-pipecat: missing Bluetooth recovery unit" >&2
     exit 1
 }
+[ ! -e "$this_dir/files/usr/lib/systemd/user/aipc-voice-overlay.service" ] || {
+    echo "voice-pipecat: retired voice overlay unit is still shipped" >&2
+    exit 1
+}
 [ -f "$this_dir/files/etc/wireplumber/wireplumber.conf.d/51-aipc-audio-routing.conf" ] || {
     echo "voice-pipecat: missing audio routing config" >&2
     exit 1

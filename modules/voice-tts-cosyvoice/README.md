@@ -46,7 +46,7 @@ service is a Python venv + native unit, matching `voice-stt-sensevoice`.
 
 | When | What |
 |---|---|
-| **Image build** (`post-install.sh`) | `mkdir -p` persona / model / install dirs; `systemctl enable aipc-voice-tts-cosyvoice.service`. **No** model download, **no** `systemctl --now`, **no** curl. |
+| **Image build** (`post-install.sh`) | `mkdir -p` persona / model / install dirs. The systemd unit is retired and no longer shipped. **No** model download, **no** `systemctl --now`, **no** curl. |
 | **Runtime** (manual or first-boot oneshot — not shipped yet) | `git clone` CosyVoice into `/var/lib/aipc-voice/cosyvoice/CosyVoice`, create `venv`, `pip install setuptools` plus the CosyVoice deps, pull `Fun-CosyVoice3-0.5B-2512` into the model dir. Then start/restart the unit. |
 
 Host Python 3.11 is available on this machine for live experiments
@@ -56,7 +56,7 @@ stays up before the venv exists.
 
 ## Unit / env
 
-`aipc-voice-tts-cosyvoice.service`:
+Former unit `aipc-voice-tts-cosyvoice.service` (retired; not installed):
 
 - `AIPC_COSYVOICE_MODEL` — default model dir above
 - `AIPC_CLONE_WAV` — default clone sample

@@ -20,11 +20,4 @@ if [ ! -x "$venv/bin/python3" ]; then
     exit 0
 fi
 
-systemctl is-active --quiet aipc-voice-stt-sensevoice.service || {
-    echo "voice-stt-sensevoice: static OK; aipc-voice-stt-sensevoice.service not active (no live hardware check)" >&2
-    exit 0
-}
-
-curl -sf http://127.0.0.1:9001/healthz >/dev/null || fail "GET /healthz did not return 2xx"
-
-echo "voice-stt-sensevoice: static + render + hardware OK (service active, /healthz responded)"
+echo "voice-stt-sensevoice: static OK (unit retired)"
