@@ -15,11 +15,10 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -64,7 +63,7 @@ def test_cli_main_module(cli_module_dir: Path):
     """python -m codexbar_usage should work."""
     result = subprocess.run(
         [sys.executable, "-m", "codexbar_usage", "--help"],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, timeout=10, check=False,
         env={**os.environ, "PYTHONPATH": str(cli_module_dir)},
     )
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
@@ -103,8 +102,9 @@ def test_serve_command_exists(cli_module_dir: Path):
 
 def test_server_health_endpoint(unused_port: int):
     """Start the server and verify /health responds with {status: ok}."""
-    from codexbar_usage.server import run_server_in_thread
     import urllib.request
+
+    from codexbar_usage.server import run_server_in_thread
 
     thread = run_server_in_thread(port=unused_port)
     try:
@@ -120,7 +120,7 @@ def test_server_health_endpoint(unused_port: int):
                         assert data["status"] == "ok"
                         ready = True
                         break
-            except Exception:
+            except (OSError, ValueError):
                 time.sleep(0.5)
 
         assert ready, "Server did not become ready within 10s"
@@ -134,8 +134,9 @@ def test_server_health_endpoint(unused_port: int):
 
 def test_usage_endpoint_returns_list(unused_port: int):
     """The /usage endpoint should return a JSON list (possibly empty)."""
-    from codexbar_usage.server import run_server_in_thread
     import urllib.request
+
+    from codexbar_usage.server import run_server_in_thread
 
     thread = run_server_in_thread(port=unused_port)
     try:
@@ -149,7 +150,7 @@ def test_usage_endpoint_returns_list(unused_port: int):
                     if resp.status == 200:
                         ready = True
                         break
-            except Exception:
+            except (OSError, ValueError):
                 time.sleep(0.5)
 
         assert ready, "Server did not become ready"
@@ -190,7 +191,7 @@ def test_server_launcher_check_server_fails_on_closed_port(unused_port: int):
 def test_server_launcher_start_server(unused_port: int, gui_module_dir: Path):
     """start_server should launch the CLI serve command and wait for readiness."""
     sys.path.insert(0, str(gui_module_dir))
-    from codexbar_gui.server_launcher import start_server, kill_server
+    from codexbar_gui.server_launcher import kill_server, start_server
 
     success, proc = start_server(port=unused_port, wait=True, timeout=30)
     assert success is True, "start_server should succeed"
@@ -202,9 +203,10 @@ def test_server_launcher_fetch_data(unused_port: int, gui_module_dir: Path):
     """After starting via server_launcher, data should be fetchable via HTTP."""
     sys.path.insert(0, str(gui_module_dir))
     import urllib.request
-    from codexbar_gui.server_launcher import start_server, kill_server
 
-    success, proc = start_server(port=unused_port, wait=True, timeout=30)
+    from codexbar_gui.server_launcher import kill_server, start_server
+
+    success, _proc = start_server(port=unused_port, wait=True, timeout=30)
     assert success, "Server should start"
 
     try:

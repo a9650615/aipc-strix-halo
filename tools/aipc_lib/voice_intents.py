@@ -7,17 +7,16 @@ Never change master volume except for explicit volume intents the user spoke.
 """
 from __future__ import annotations
 
-import json
 import os
 import re
 import shutil
 import subprocess
 import urllib.error
 import urllib.request
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
-from typing import Callable
 from zoneinfo import ZoneInfo
 
 MuteFlag = Path(os.environ.get("AIPC_VOICE_MUTE_FLAG", "/run/aipc/voice-mute"))
@@ -49,10 +48,11 @@ class IntentHit:
 def matches_open_portal(text: str) -> bool:
     try:
         from aipc_lib.portal import matches_open_portal_intent
-
+    except ImportError:
+        # aipc_lib not on path in the installed voice layout; local copy below.
+        matches_open_portal_intent = None
+    if matches_open_portal_intent is not None:
         return matches_open_portal_intent(text)
-    except Exception:
-        pass
     import difflib
 
     n = _norm(text)
@@ -97,7 +97,7 @@ def open_portal(_text: str = "") -> str:
             if proc.returncode == 0:
                 return out or "已打开 AIPC 管理面板。"
             return out or "打开 AIPC 管理面板失败。"
-        except Exception as exc:  # noqa: BLE001
+        except (OSError, subprocess.SubprocessError) as exc:
             return f"打开面板失败：{exc}"
     url = os.environ.get("AIPC_PORTAL_URL", "http://127.0.0.1:7080/")
     try:
@@ -106,7 +106,7 @@ def open_portal(_text: str = "") -> str:
         if shutil.which("xdg-open"):
             subprocess.run(["xdg-open", url], env=env, check=False, timeout=10)
         return f"已尝试打开 {url}"
-    except Exception as exc:  # noqa: BLE001
+    except (OSError, subprocess.SubprocessError) as exc:
         return f"打开面板失败：{exc}"
 
 
@@ -114,7 +114,7 @@ def _tz() -> ZoneInfo:
     name = os.environ.get("TZ") or "Asia/Taipei"
     try:
         return ZoneInfo(name)
-    except Exception:
+    except (KeyError, ValueError):
         return ZoneInfo("UTC")
 
 
@@ -141,7 +141,7 @@ def _probe(url: str, timeout: float = 1.2) -> bool:
     try:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             return 200 <= getattr(resp, "status", 200) < 300
-    except Exception:
+    except (OSError, ValueError):
         return False
 
 
@@ -178,11 +178,11 @@ def _launch(desktop_or_cmd: list[str]) -> bool:
 
 def intent_open_browser(_text: str) -> str:
     # Prefer Zen (default on this machine), then xdg-open https://
-    if Path("/var/lib/flatpak/exports/share/applications/app.zen_browser.zen.desktop").is_file():
-        if _launch(["gtk-launch", "app.zen_browser.zen"]) or _launch(
-            ["flatpak", "run", "app.zen_browser.zen"]
-        ):
-            return "已打开浏览器。"
+    if Path("/var/lib/flatpak/exports/share/applications/app.zen_browser.zen.desktop").is_file() and (
+        _launch(["gtk-launch", "app.zen_browser.zen"])
+        or _launch(["flatpak", "run", "app.zen_browser.zen"])
+    ):
+        return "已打开浏览器。"
     for bin_name in ("firefox", "google-chrome-stable", "google-chrome", "chromium-browser", "chromium"):
         p = shutil.which(bin_name)
         if p and _launch([p]):
@@ -426,7 +426,7 @@ def resolve_intent(text: str) -> IntentHit | None:
         try:
             if match(text):
                 return IntentHit(name=name, reply=handler(text))
-        except Exception as exc:  # noqa: BLE001
+        except Exception as exc:  # noqa: BLE001 — intent handlers are pluggable; one bad handler must not kill the voice turn
             return IntentHit(name=name, reply=f"执行{name}失败：{exc}")
     return None
 

@@ -69,7 +69,7 @@ def parse_request_line(line: str) -> dict[str, Any]:
         return req
     data = json.loads(raw)
     if not isinstance(data, dict):
-        raise ValueError("request must be a JSON object")
+        raise TypeError("request must be a JSON object")
     cmd = str(data.get("cmd") or "").lower()
     if cmd not in KNOWN_CMDS:
         raise ValueError(f"unknown cmd {cmd!r}")

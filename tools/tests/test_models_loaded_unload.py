@@ -6,8 +6,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from aipc_lib import cli
-from aipc_lib import status_dashboard
+from aipc_lib import cli, status_dashboard
 from aipc_lib.models import ModelEntry
 
 

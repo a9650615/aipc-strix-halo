@@ -11,7 +11,7 @@ from pathlib import Path
 PORTAL_LIB = Path(__file__).parents[2] / "modules/system-aipc-portal/files/usr/lib/aipc-portal"
 sys.path.insert(0, str(PORTAL_LIB))
 
-from aipc_portal import agents, server  # noqa: E402
+from aipc_portal import agents, server
 
 
 def _mk_hermes(tmp: Path) -> Path:

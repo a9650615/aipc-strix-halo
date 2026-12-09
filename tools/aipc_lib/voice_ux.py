@@ -226,7 +226,7 @@ def _overlay_running() -> bool:
     try:
         st, ok = overlay_status()
         return ok or st == "active"
-    except Exception:
+    except (OSError, ValueError, subprocess.SubprocessError):
         return False
 
 
@@ -275,7 +275,7 @@ def _notify(title: str, body: str, urgency: str, timeout_ms: int) -> None:
         f"--expire-time={timeout_ms}",
         "--transient",
         f"--hint=string:x-canonical-private-synchronous:{_NOTIFY_ID}",
-        f"--hint=string:desktop-entry:aipc-voice",
+        "--hint=string:desktop-entry:aipc-voice",
         "--print-id",
     ]
     if replace_id:
@@ -355,7 +355,7 @@ def announce(
         from aipc_lib import voice_audio as voice_audio_mod
 
         voice_audio_mod.on_voice_state(state)
-    except Exception as exc:  # noqa: BLE001
+    except Exception as exc:  # noqa: BLE001 — optional audio hook must never break status writes
         print(f"aipc-voice-ux: audio hook fail: {exc}", flush=True)
 
     # notify=False → never; notify=True/None → still filtered (anti-spam).
@@ -366,9 +366,7 @@ def announce(
     if do_notify:
         nkey = f"{state}:{detail[:40]}"
         # Hard debounce even with force=True (wake+recording pairs used force).
-        if nkey == _last_notify_key and (now - _last_notify_ts) < 4.0:
-            do_notify = False
-        elif state == _last_notify_key.split(":", 1)[0] and (now - _last_notify_ts) < 2.0:
+        if nkey == _last_notify_key and (now - _last_notify_ts) < 4.0 or state == _last_notify_key.split(":", 1)[0] and (now - _last_notify_ts) < 2.0:
             do_notify = False
     if do_notify:
         _last_notify_key = f"{state}:{detail[:40]}"
@@ -398,8 +396,7 @@ def request_ptt(timeout: float = 0.5) -> tuple[bool, str]:
             s.sendall(b"ptt\n")
             s.close()
             return True, str(sp)
-        except OSError as exc:
-            last = f"{sp}: {exc}"
+        except OSError:
             continue
     return False, "wake socket not available (is aipc-voice-wake running as user?)"
 

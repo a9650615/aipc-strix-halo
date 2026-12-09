@@ -1,5 +1,6 @@
 """Suspend/resume resilience artifacts for always-on AI voice stack."""
 from __future__ import annotations
+
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]

@@ -6,11 +6,11 @@ from click.testing import CliRunner
 
 from aipc_lib import cli
 from aipc_lib.codexbar_usage import (
+    UsageRow,
     aggregate_by_provider,
     canonical_provider,
     ensure_codexbar_on_path,
     usage_cli,
-    UsageRow,
 )
 
 

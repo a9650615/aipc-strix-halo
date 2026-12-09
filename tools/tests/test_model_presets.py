@@ -130,6 +130,7 @@ def test_unknown_preset_raises() -> None:
 
 def test_cli_models_use_list(monkeypatch, tmp_path) -> None:
     from click.testing import CliRunner
+
     from aipc_lib import cli
 
     result = CliRunner().invoke(cli.main, ["models", "use", "--list"])
@@ -142,6 +143,7 @@ def test_cli_models_use_list(monkeypatch, tmp_path) -> None:
 
 def test_cli_models_use_agent_dry_run(tmp_path) -> None:
     from click.testing import CliRunner
+
     from aipc_lib import cli
 
     manifest = tmp_path / "models.yaml"
@@ -162,6 +164,7 @@ def test_cli_models_use_agent_dry_run(tmp_path) -> None:
 
 def test_cli_models_use_voice_dry_run(tmp_path) -> None:
     from click.testing import CliRunner
+
     from aipc_lib import cli
 
     manifest = tmp_path / "models.yaml"

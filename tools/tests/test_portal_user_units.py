@@ -5,14 +5,11 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-import pytest
-
 PORTAL_LIB = Path(__file__).parents[2] / "modules/system-aipc-portal/files/usr/lib/aipc-portal"
 sys.path.insert(0, str(PORTAL_LIB))
 
-from aipc_portal.ops import service_group  # noqa: E402
-from aipc_portal.registry import (  # noqa: E402
-    ServiceMetadata,
+from aipc_portal.ops import service_group
+from aipc_portal.registry import (
     load_service_metadata,
     primary_user,
     start_unit,
@@ -44,7 +41,7 @@ def test_unit_command_system_vs_user() -> None:
 def test_unit_is_active_user_scope_argv(monkeypatch) -> None:
     seen: list[list[str]] = []
 
-    def fake_run(argv, **kwargs):  # noqa: ANN001
+    def fake_run(argv, **kwargs):
         seen.append(list(argv))
 
         class P:
@@ -73,7 +70,7 @@ def test_start_unit_user_requires_primary(monkeypatch) -> None:
 def test_start_unit_user_scope_argv(monkeypatch) -> None:
     seen: list[list[str]] = []
 
-    def fake_run(argv, **kwargs):  # noqa: ANN001
+    def fake_run(argv, **kwargs):
         seen.append(list(argv))
 
         class P:

@@ -3,9 +3,9 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 # Legacy: this preset used to ship a KWin script (fullscreen-hides-panels)
 # that dynamically toggled panel hiding based on per-window fullscreen state.

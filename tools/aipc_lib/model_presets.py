@@ -26,8 +26,8 @@ mem0/portal + NPU resident-small) stays up regardless of preset.
 """
 from __future__ import annotations
 
+from collections.abc import Iterable
 from dataclasses import dataclass
-from typing import Iterable
 
 from aipc_lib.models import ModelEntry
 
@@ -118,12 +118,18 @@ def plan_switch(
     def maybe_unload(entry: ModelEntry) -> None:
         if entry.is_cloud:
             return
-        if loaded_ollama_ids is not None and entry.backend == "ollama":
-            if not ollama_id_loaded(entry.model_id, loaded_ollama_ids):
-                return
-        if loaded_lemonade_ids is not None and entry.backend == "lemonade":
-            if entry.model_id not in loaded_lemonade_ids:
-                return
+        if (
+            loaded_ollama_ids is not None
+            and entry.backend == "ollama"
+            and not ollama_id_loaded(entry.model_id, loaded_ollama_ids)
+        ):
+            return
+        if (
+            loaded_lemonade_ids is not None
+            and entry.backend == "lemonade"
+            and entry.model_id not in loaded_lemonade_ids
+        ):
+            return
         unloads.append(
             UnloadAction(alias=entry.alias, backend=entry.backend, model_id=entry.model_id)
         )
@@ -152,9 +158,7 @@ def plan_switch(
 
     elif preset in VOICE_SAFE_PRESETS:
         for e in by_alias.values():
-            if e.backend == "ollama":
-                maybe_unload(e)
-            elif e.backend == "lemonade" and not _is_lemonade_keep(e):
+            if e.backend == "ollama" or e.backend == "lemonade" and not _is_lemonade_keep(e):
                 maybe_unload(e)
         notes.append("Heavy local models unloaded; NPU resident-small kept.")
         notes.append(

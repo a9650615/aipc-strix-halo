@@ -8,9 +8,9 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Self
 from unittest.mock import patch
 
-import pytest
 import yaml
 
 from aipc_lib import ccs_sync, opencode_sync
@@ -40,7 +40,10 @@ def test_shipped_litellm_has_npu_compact_alias_distinct_from_vulkan_coder() -> N
     compact = entries["coder-compact"]["litellm_params"]
     agentic = entries["coder-agentic"]["litellm_params"]
 
-    assert compact["model"] == "openai/gemma4-it-e4b-FLM"
+    # Compact lane moved from FLM gemma4 to Qwen3.5-4B-UD (models.yaml
+    # coder-compact entry + config comments); isolation intent is unchanged:
+    # distinct from coder-agentic, retries off, same Lemonade endpoint.
+    assert compact["model"] == "openai/Qwen3.5-4B-UD-Q4_K_XL"
     assert compact["api_base"] == "http://127.0.0.1:8001/v1"
     assert compact["num_retries"] == 0
     assert "Qwen" in agentic["model"] or "qwen" in agentic["model"].lower()
@@ -61,7 +64,7 @@ class _FakeResponse:
     def __init__(self, payload: dict) -> None:
         self._payload = payload
 
-    def __enter__(self) -> "_FakeResponse":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:

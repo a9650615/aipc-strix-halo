@@ -36,7 +36,14 @@ def test_append_row_happy_path(log_file: Path) -> None:
 
 
 def test_validation_rejects_bad_date_and_role(log_file: Path) -> None:
-    base = dict(model="x", run_label="x", spec_tasks="x", sha_range="x", outcome="x", log_path=log_file)
+    base = {
+        "model": "x",
+        "run_label": "x",
+        "spec_tasks": "x",
+        "sha_range": "x",
+        "outcome": "x",
+        "log_path": log_file,
+    }
     with pytest.raises(ValueError, match="role"):
         append_row(date="2026-06-30", role="emperor", **base)
     with pytest.raises(ValueError, match="date"):

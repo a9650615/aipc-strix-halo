@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Self
 from unittest.mock import patch
 
 import pytest
@@ -13,7 +14,7 @@ class _FakeResponse:
     def __init__(self, payload: dict) -> None:
         self._payload = payload
 
-    def __enter__(self) -> "_FakeResponse":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -102,9 +103,8 @@ def test_sync_config_falls_back_to_first_model_if_default_missing(
 
 def test_sync_config_raises_on_empty_model_list(config_path: Path, no_manifest: Path) -> None:
     payload = {"data": []}
-    with patch("urllib.request.urlopen", _fake_urlopen(payload)):
-        with pytest.raises(ValueError):
-            opencode_sync.sync_config(config_path=config_path, manifest_path=no_manifest)
+    with patch("urllib.request.urlopen", _fake_urlopen(payload)), pytest.raises(ValueError):
+        opencode_sync.sync_config(config_path=config_path, manifest_path=no_manifest)
 
 
 def test_sync_config_creates_config_if_missing(tmp_path: Path, no_manifest: Path) -> None:

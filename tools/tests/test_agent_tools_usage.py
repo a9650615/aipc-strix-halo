@@ -6,9 +6,7 @@ import json
 import os
 import sys
 from pathlib import Path
-from unittest.mock import MagicMock, patch
-
-import pytest
+from unittest.mock import MagicMock
 
 ROOT = Path(__file__).resolve().parents[2]
 PKG = ROOT / "modules/agent-tools-usage/files/usr/lib/aipc-agent"

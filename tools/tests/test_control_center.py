@@ -3,13 +3,12 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
-
 PORTAL_LIB = Path(__file__).parents[2] / "modules/system-aipc-portal/files/usr/lib/aipc-portal"
 sys.path.insert(0, str(PORTAL_LIB))
 
-from aipc_portal.dashboard import device_snapshot, io_snapshot, npu_snapshot, snapshot  # noqa: E402
-from aipc_portal.ops import service_can_start, service_display_state, service_group  # noqa: E402
-from aipc_portal.registry import ServiceMetadata, ServiceStatus  # noqa: E402
+from aipc_portal.dashboard import device_snapshot, io_snapshot, npu_snapshot, snapshot
+from aipc_portal.ops import service_can_start, service_display_state, service_group
+from aipc_portal.registry import ServiceMetadata, ServiceStatus
 
 
 def test_device_snapshot_marks_missing_source_unavailable(tmp_path: Path) -> None:

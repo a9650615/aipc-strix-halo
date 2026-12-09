@@ -9,7 +9,7 @@ LIB = ROOT / "modules/voice-wake/files/usr/lib/aipc-voice"
 if str(LIB) not in sys.path:
     sys.path.insert(0, str(LIB))
 
-from aipc_voice_session import (  # noqa: E402
+from aipc_voice_session import (
     Session,
     SessionState,
     mic_mode,

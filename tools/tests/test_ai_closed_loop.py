@@ -125,13 +125,14 @@ def test_supervisor_route_keywords():
         if str(root) not in sys.path:
             sys.path.insert(0, str(root))
         try:
-            import importlib
 
             # Fresh import from this root
             for name in ("aipc_agent.graphs", "aipc_agent.hermes_bridge", "aipc_agent.memory", "aipc_agent"):
                 sys.modules.pop(name, None)
-            import aipc_agent.graphs as graphs  # type: ignore
-            import aipc_agent.hermes_bridge as hermes_bridge  # type: ignore
+            from aipc_agent import (
+                graphs,  # type: ignore
+                hermes_bridge,  # type: ignore
+            )
 
             break
         except Exception as exc:  # noqa: BLE001

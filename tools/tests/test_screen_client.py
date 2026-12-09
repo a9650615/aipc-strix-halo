@@ -13,7 +13,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 GATE_PKG = REPO_ROOT / "modules" / "agent-gate" / "files" / "usr" / "lib" / "aipc-agent"
 sys.path.insert(0, str(GATE_PKG))
 
-from aipc_agent_gate import server as gate_server  # noqa: E402
+from aipc_agent_gate import server as gate_server
 
 
 @pytest.fixture()

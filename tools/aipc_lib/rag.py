@@ -1,11 +1,21 @@
 from __future__ import annotations
 
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable
 
 import yaml
+
+try:
+    import psycopg2 as _psycopg2
+except ImportError:  # optional backend dep; queries report unavailable
+    _psycopg2 = None
+
+_PG_ERRORS: tuple[type[Exception], ...] = (
+    (_psycopg2.Error,) if _psycopg2 is not None else ()
+)
+_QUERY_ERRORS: tuple[type[Exception], ...] = (ImportError, OSError) + _PG_ERRORS
 
 PG_DSN = "postgresql://postgres@127.0.0.1:5432/aipc"
 STATE_DIR = Path("/var/lib/aipc-rag/state")
@@ -72,7 +82,7 @@ def source_status(
             "SELECT count(*), max(updated_at) FROM rag_chunks WHERE source = %s", (source.name,)
         )
         count, last_cycle = rows[0] if rows else (0, None)
-    except Exception:
+    except _QUERY_ERRORS:
         count, last_cycle = 0, None
     return {
         "source": source.name,

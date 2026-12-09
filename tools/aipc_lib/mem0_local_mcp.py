@@ -2,9 +2,9 @@ from __future__ import annotations
 
 import json
 import os
+from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Iterable
 
 DEFAULT_INSTALL_ROOTS = (Path("/etc/aipc/mem0"), Path("/usr/lib/aipc-mem0"))
 

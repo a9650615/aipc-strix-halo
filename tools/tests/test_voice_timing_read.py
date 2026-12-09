@@ -12,7 +12,7 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO / "tools"))
 
-from aipc_lib import voice_timing  # noqa: E402
+from aipc_lib import voice_timing
 
 
 def _write(log: Path, rows: list[dict]) -> None:
