@@ -215,9 +215,7 @@ def list_sink_inputs() -> list[dict]:
             cur["props"] = f"{cur.get('props') or ''} {key}={val}"
             if "target.object" in key:
                 cur["target"] = val
-            if "application.name" in key:
-                cur["name"] = val
-            elif not cur["name"] and (
+            if "application.name" in key or not cur["name"] and (
                 "media.name" in key or "node.name" in key or "device.description" in key
             ):
                 cur["name"] = val
@@ -401,8 +399,8 @@ def _fade_inputs(targets: dict[int, int], duration_ms: int) -> int:
         idx = int(inp["index"])
         if idx in targets:
             current[idx] = int(inp.get("volume_pct") or 100)
-    for idx in targets:
-        current.setdefault(idx, targets[idx])
+    for idx, target in targets.items():
+        current.setdefault(idx, target)
 
     if duration_ms <= 0:
         ok = 0
@@ -412,13 +410,13 @@ def _fade_inputs(targets: dict[int, int], duration_ms: int) -> int:
         return ok
 
     step_ms = 35
-    steps = max(2, int(round(duration_ms / step_ms)))
+    steps = max(2, round(duration_ms / step_ms))
     ok_last = 0
     for s in range(1, steps + 1):
         e = _ease_in_out(s / steps)
         for idx, end in targets.items():
             start = current[idx]
-            pct = int(round(start + (end - start) * e))
+            pct = round(start + (end - start) * e)
             if _set_input_volume(idx, pct):
                 ok_last += 1 if s == steps else 0
         if s < steps:
@@ -433,7 +431,7 @@ def _fade_inputs(targets: dict[int, int], duration_ms: int) -> int:
 
 def duck_start() -> None:
     """Lower OTHER apps' stream volumes with a short fade — never touch master sink."""
-    global _duck_active, _saved_inputs, _session_sink
+    global _duck_active, _session_sink
     if not duck_enabled():
         return
     with _duck_lock:
@@ -478,7 +476,7 @@ def duck_start() -> None:
 
 def duck_stop(*, instant: bool = False) -> None:
     """Restore per-stream volumes (fade unless instant=True for atexit/cleanup)."""
-    global _duck_active, _saved_inputs
+    global _duck_active
     with _duck_lock:
         if not _saved_inputs and not _duck_active:
             return
@@ -649,9 +647,8 @@ def unload_denoise_chain() -> None:
     for line in text.splitlines():
         if line.startswith("Module #"):
             cur = line.split("#", 1)[1].strip()
-        if cur and "aipc_denoise" in line:
-            if cur not in ids:
-                ids.append(cur)
+        if cur and "aipc_denoise" in line and cur not in ids:
+            ids.append(cur)
     for mid in reversed(ids):
         _run(["pactl", "unload-module", mid])
     # Fallback: short list by name fragments
@@ -661,9 +658,7 @@ def unload_denoise_chain() -> None:
             continue
         mid, name = parts[0], parts[1]
         args = "\t".join(parts[2:]) if len(parts) > 2 else ""
-        if "aipc_denoise" in args or "librnnoise" in args:
-            _run(["pactl", "unload-module", mid])
-        elif name == "module-loopback" and "aipc_denoise" in args:
+        if "aipc_denoise" in args or "librnnoise" in args or name == "module-loopback" and "aipc_denoise" in args:
             _run(["pactl", "unload-module", mid])
     _denoise_ready = False
 
@@ -687,10 +682,14 @@ def ensure_mic_capture_level() -> None:
         ls = _run(["pactl", "list", "short", "sources"])
         for line in (ls.stdout or "").splitlines():
             parts = line.split("\t")
-            if len(parts) >= 2 and "input" in parts[1] and "monitor" not in parts[1]:
-                if "aipc_denoise" not in parts[1]:
-                    mic = parts[1]
-                    break
+            if (
+                len(parts) >= 2
+                and "input" in parts[1]
+                and "monitor" not in parts[1]
+                and "aipc_denoise" not in parts[1]
+            ):
+                mic = parts[1]
+                break
     if not mic:
         return
     _run(["pactl", "set-source-volume", mic, f"{pct}%"])
@@ -701,8 +700,8 @@ def ensure_denoise_source() -> str | None:
     # Always soft-cap mic gain even if RNNoise plugin missing
     try:
         ensure_mic_capture_level()
-    except Exception:
-        pass
+    except (OSError, ValueError, subprocess.SubprocessError) as exc:
+        print(f"aipc-voice-audio: mic level cap skipped: {exc}", flush=True)
     if not denoise_enabled():
         return None
     if not Path("/usr/lib64/ladspa/librnnoise_ladspa.so").is_file() and not Path(

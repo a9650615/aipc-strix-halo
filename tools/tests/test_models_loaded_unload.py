@@ -6,8 +6,7 @@ from pathlib import Path
 
 from click.testing import CliRunner
 
-from aipc_lib import cli
-from aipc_lib import status_dashboard
+from aipc_lib import cli, status_dashboard
 from aipc_lib.models import ModelEntry
 
 
@@ -183,9 +182,19 @@ def test_models_unload_ollama_posts_keep_alive_zero(monkeypatch, tmp_path: Path)
         captured.append({"url": url, "data": data, "method": method})
         return FakeResp()
 
-    monkeypatch.setattr(
-        cli.urllib.request, "urlopen", fake_urlopen,
+    # Patch only cli's urllib namespace: patching urllib.request.urlopen
+    # itself is process-global and lets unrelated in-process poller threads
+    # (started by earlier tests) land extra calls in `captured` (flake:
+    # len(captured) == 2 on CI while the unload posted exactly once).
+    import types as _types
+
+    fake_urllib = _types.SimpleNamespace(
+        request=_types.SimpleNamespace(
+            urlopen=fake_urlopen,
+            Request=cli.urllib.request.Request,
+        )
     )
+    monkeypatch.setattr(cli, "urllib", fake_urllib)
 
     result = CliRunner().invoke(
         cli.main, ["models", "unload", "coder-agentic", "--manifest", str(manifest)],

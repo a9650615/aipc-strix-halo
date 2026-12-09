@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 import logging
 import sys
+import threading
 import time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Dict, List, Optional
@@ -251,7 +252,6 @@ def run_server(port: int = _DEFAULT_PORT, refresh_interval: int = _DEFAULT_REFRE
 
 def run_server_in_thread(port: int = _DEFAULT_PORT, refresh_interval: int = _DEFAULT_REFRESH_INTERVAL, host: str = "127.0.0.1") -> "threading.Thread":
     """Start the server in a background thread. Returns the thread handle."""
-    import threading
     t = threading.Thread(target=run_server, args=(port, refresh_interval, host), daemon=True)
     t.start()
     return t

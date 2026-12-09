@@ -23,7 +23,8 @@ class TestRouterSchemas(unittest.TestCase):
         env = build_envelope("你好", session_id="voice-assistant", source="voice")
         validate_envelope(env)
         self.assertEqual(env["tts_owner"], "voice_client")
-        self.assertEqual(env["paid_policy"], "deny")
+        # Shipped routing policy: interactive (voice) paid = ask-before-pay.
+        self.assertEqual(env["paid_policy"], "ask")
         self.assertIn("prompt", env["data_scopes"])
 
     def test_krunner_tts_owner(self) -> None:
@@ -480,8 +481,10 @@ class TestReplaySuite(unittest.TestCase):
         ("查一下用量", "daily_assistant", "voice_client", "voice", "voice-assistant"),
         ("今天 AMD 股价怎么样", "hermes", "agent", "api", "default"),
         ("你好", "respond", "voice_client", "voice", "voice-assistant"),
-        ("用 Claude 写个排序", "hermes", "agent", "api", "default"),  # paid off → local hermes
-        ("用 Codex 改 bug", "hermes", "agent", "api", "default"),
+        # Explicit provider + shipped paid policy (interactive ask) →
+        # subscription confirm lane instead of local hermes.
+        ("用 Claude 写个排序", "subscription", "agent", "api", "default"),
+        ("用 Codex 改 bug", "subscription", "agent", "api", "default"),
     ]
 
     def test_replay_targets(self) -> None:
@@ -512,7 +515,7 @@ class TestReplaySuite(unittest.TestCase):
         sid = "voice-assistant-stt-test"
         g1 = plan_authoritative("嗯…那个…呃", session_id=sid, source="voice")
         # garbage should not escalate to subscription/paid
-        self.assertFalse(g1.get("paid_allowed"))
+        self.assertNotEqual(g1["target"], "subscription")  # garbage must not escalate to the paid lane
         self.assertIn(g1["target"], ("respond", "clarify", "hermes", "daily_assistant"))
         g2 = plan_authoritative("查一下用量", session_id=sid, source="voice")
         self.assertEqual(g2["target"], "daily_assistant")

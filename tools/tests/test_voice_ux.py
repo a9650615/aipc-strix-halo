@@ -7,7 +7,6 @@ from aipc_lib import voice_ux
 
 
 def test_write_read_status_roundtrip(tmp_path: Path, monkeypatch) -> None:
-    p = tmp_path / "aipc-voice-state.json"
     monkeypatch.setenv("XDG_RUNTIME_DIR", str(tmp_path))
     # status_path uses XDG_RUNTIME_DIR
     written = voice_ux.write_status("thinking", "hello", partial="hello")

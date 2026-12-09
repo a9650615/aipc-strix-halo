@@ -4,6 +4,7 @@ started it, and never for a job already delivered inline within grace_s."""
 
 from __future__ import annotations
 
+import shutil
 import sys
 import tempfile
 import time
@@ -21,12 +22,28 @@ class TestTakePendingFollowups(unittest.TestCase):
         store = Path(td.name) / "task_jobs.json"
         patch = mock.patch.dict("os.environ", {"AIPC_TASK_JOBS_STORE": str(store)})
         patch.start()
-        self.addCleanup(patch.stop)
-        self.addCleanup(td.cleanup)
         from aipc_agent import task_jobs
 
         with task_jobs._JOBS_LOCK:
             task_jobs._JOBS.clear()
+
+        def _cleanup() -> None:
+            # Worker/heartbeat daemon threads may still persist the final
+            # job state into the store while cleanup runs; clear jobs so
+            # heartbeats exit, then retry the rmtree instead of failing
+            # the test on a temp-dir race.
+            patch.stop()
+            with task_jobs._JOBS_LOCK:
+                task_jobs._JOBS.clear()
+            for _ in range(50):
+                try:
+                    td.cleanup()
+                    return
+                except OSError:
+                    time.sleep(0.1)
+            shutil.rmtree(td.name, ignore_errors=True)
+
+        self.addCleanup(_cleanup)
         return task_jobs
 
     def test_finished_job_surfaced_once_then_acknowledged(self) -> None:

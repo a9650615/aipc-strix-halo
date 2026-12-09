@@ -5,7 +5,12 @@ import shutil
 import subprocess
 from pathlib import Path
 
-from aipc_lib.desktop_presets import RunnerT, _kwriteconfig, connected_screen_count, primary_screen_position
+from aipc_lib.desktop_presets import (
+    RunnerT,
+    _kwriteconfig,
+    connected_screen_count,
+    primary_screen_position,
+)
 
 # Direct user request 2026-07-06: "類似於 mac 的 preset, 跟 sync mirror 是兩件
 # 不同事情" / "一個是手動套用一次 一個是 sync 服務" -- desktop_presets.py's
@@ -401,11 +406,15 @@ def mirror_panels(
     state_path.write_text(json.dumps({str(k): v for k, v in current_json.items()}))
 
 
-def mirror_dock(home: Path = Path.home(), runner: RunnerT = subprocess.run) -> None:
+def mirror_dock(home: Path | None = None, runner: RunnerT = subprocess.run) -> None:
+    if home is None:
+        home = Path.home()
     mirror_panels("bottom", home / DOCK_MIRROR_STATE_RELPATH, home / APPLETSRC_RELPATH, runner)
 
 
-def mirror_topbar(home: Path = Path.home(), runner: RunnerT = subprocess.run) -> None:
+def mirror_topbar(home: Path | None = None, runner: RunnerT = subprocess.run) -> None:
+    if home is None:
+        home = Path.home()
     mirror_panels("top", home / TOPBAR_MIRROR_STATE_RELPATH, home / APPLETSRC_RELPATH, runner)
 
 

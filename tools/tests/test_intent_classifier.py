@@ -52,10 +52,11 @@ def test_model_classify_success_path():
 
     with patch.object(ic, "ChatLiteLLM", create=True):
         pass
-    with patch("langchain_litellm.ChatLiteLLM", return_value=fake_llm):
-        with patch.dict(os.environ, {"AIPC_CLASSIFIER": "1"}):
-            # re-import path uses ChatLiteLLM inside model_classify
-            plan = ic.model_classify("后台完整实现功能")
+    with patch("langchain_litellm.ChatLiteLLM", return_value=fake_llm), patch.dict(
+        os.environ, {"AIPC_CLASSIFIER": "1"}
+    ):
+        # re-import path uses ChatLiteLLM inside model_classify
+        plan = ic.model_classify("后台完整实现功能")
     # If langchain_litellm patch didn't bind (import inside fn), still parse path works:
     if plan is None:
         # direct parse path covered elsewhere; force via parse
@@ -70,10 +71,11 @@ def test_classify_falls_back_when_model_off():
     from aipc_agent.intent_classifier import classify
 
     # Ambiguous (not covered by high-confidence rules) → fallback when model off
-    with patch.dict(os.environ, {"AIPC_CLASSIFIER": "0"}):
-        with patch("aipc_agent.intent_classifier.model_classify") as mc:
-            out = classify("请帮我处理一下那个事情")
-            mc.assert_not_called()
+    with patch.dict(os.environ, {"AIPC_CLASSIFIER": "0"}), patch(
+        "aipc_agent.intent_classifier.model_classify"
+    ) as mc:
+        out = classify("请帮我处理一下那个事情")
+        mc.assert_not_called()
     assert out["source"] == "fallback"
     assert out["target"] in ("respond", "hermes", "daily_assistant")
 
@@ -82,7 +84,9 @@ def test_rules_fast_path_code_and_usage():
     from aipc_agent.intent_classifier import rules_classify
 
     assert rules_classify("帮我写代码修 bug")["target"] == "hermes"
-    assert rules_classify("查一下用量")["target"] == "daily_assistant"
+    # DAILY is deliberately not keyword-routed (user decision 2026-07-10,
+    # intent_classifier module docstring): usage asks are model-classified.
+    assert rules_classify("查一下用量") is None
     assert rules_classify("你好")["target"] == "respond"
 
 
@@ -94,7 +98,10 @@ def test_fallback_long_markers_upgrade_worker():
     assert out["target"] in ("hermes", "daily_assistant")
 
 
-def test_plan_dispatch_uses_classifier():
+def test_plan_dispatch_uses_classifier(monkeypatch):
+    # Exercise the legacy classifier path; the authoritative router
+    # bypasses intent_classifier.classify entirely (graphs step 3).
+    monkeypatch.setenv("AIPC_ROUTER_AUTHORITATIVE", "0")
     from aipc_agent import graphs
 
     with patch(

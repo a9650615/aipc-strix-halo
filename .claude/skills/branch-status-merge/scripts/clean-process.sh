@@ -17,7 +17,7 @@ run() {
   if [[ "$DRY" -eq 1 ]]; then
     echo "DRY: $*"
   else
-    eval "$@"
+    "$@"
   fi
 }
 
@@ -26,13 +26,13 @@ echo "clean-process: root=$ROOT dry_run=$DRY"
 # 1) Python / test caches inside repo (skip .git)
 # Avoid deleting across huge unrelated trees slowly: limit depth on find.
 while IFS= read -r -d '' d; do
-  run "rm -rf $(printf '%q' "$d")"
+  run rm -rf -- "$d"
 done < <(find . -path './.git' -prune -o -path './.claude/worktrees' -prune -o \
   -type d \( -name '__pycache__' -o -name '.pytest_cache' -o -name '.ruff_cache' -o -name '*.egg-info' \) \
   -print0 2>/dev/null)
 
 while IFS= read -r -d '' f; do
-  run "rm -f $(printf '%q' "$f")"
+  run rm -f -- "$f"
 done < <(find . -path './.git' -prune -o -path './.claude/worktrees' -prune -o \
   -type f \( -name '*.py[cod]' -o -name '*.orig' -o -name '*.rej' -o -name '*~' -o -name '*.swp' -o -name '.DS_Store' \) \
   -print0 2>/dev/null)

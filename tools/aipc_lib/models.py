@@ -2,12 +2,12 @@ from __future__ import annotations
 
 import os
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any
 
 import yaml
-
 
 DEFAULT_MANIFEST = Path("/etc/aipc/models/models.yaml")
 DEFAULT_MODELS_ROOT = Path("/var/lib/aipc-models")
@@ -47,7 +47,7 @@ class ModelEntry:
     revision: str = ""
 
     @classmethod
-    def from_dict(cls, raw: dict) -> "ModelEntry":
+    def from_dict(cls, raw: dict) -> ModelEntry:
         label = raw.get("label") or []
         return cls(
             alias=str(raw.get("alias", "")),

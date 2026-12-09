@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Self
 from unittest.mock import patch
 
 import pytest
@@ -13,7 +14,7 @@ class _FakeResponse:
     def __init__(self, payload: dict) -> None:
         self._payload = payload
 
-    def __enter__(self) -> "_FakeResponse":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, *exc: object) -> None:
@@ -119,9 +120,8 @@ def test_sync_extra_models_excludes_non_chat_aliases(settings_path: Path, no_man
 
 def test_sync_extra_models_raises_if_nothing_left(settings_path: Path, no_manifest: Path) -> None:
     payload = {"data": [{"id": "coder-agentic"}]}
-    with patch("urllib.request.urlopen", _fake_urlopen(payload)):
-        with pytest.raises(ValueError):
-            ccs_sync.sync_extra_models(settings_path=settings_path, manifest_path=no_manifest)
+    with patch("urllib.request.urlopen", _fake_urlopen(payload)), pytest.raises(ValueError):
+        ccs_sync.sync_extra_models(settings_path=settings_path, manifest_path=no_manifest)
 
 
 def test_sync_extra_models_raises_if_settings_missing(tmp_path: Path, no_manifest: Path) -> None:

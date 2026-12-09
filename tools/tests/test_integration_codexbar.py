@@ -15,11 +15,10 @@ import os
 import subprocess
 import sys
 import time
+from collections.abc import Generator
 from pathlib import Path
-from typing import Generator
 
 import pytest
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -42,12 +41,65 @@ def unused_port() -> int:
 
 @pytest.fixture
 def cli_module_dir() -> Path:
-    return Path(__file__).parent.parent / "modules" / "dev-ai-codexbar-usage" / "files" / "usr" / "lib" / "aipc-codexbar-usage"
+    return Path(__file__).resolve().parents[2] / "modules" / "dev-ai-codexbar-usage" / "files" / "usr" / "lib" / "aipc-codexbar-usage"
 
 
 @pytest.fixture
 def gui_module_dir() -> Path:
-    return Path(__file__).parent.parent / "modules" / "dev-ai-codexbar-gui" / "files" / "usr" / "lib" / "codexbar-gui"
+    return Path(__file__).resolve().parents[2] / "modules" / "dev-ai-codexbar-gui" / "files" / "usr" / "lib" / "codexbar-gui"
+
+
+_FAKE_CODEXBAR_SRC = '''#!/usr/bin/env python3
+"""Stand-in for the official codexbar binary (serve subcommand only).
+
+Implements the exact HTTP surface server_launcher probes: /health with a
+non-0.1 version (official-looking) and /usage returning a list whose first
+item carries usage/source keys (see upstream.is_official_serve).
+"""
+
+import json
+import sys
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        if self.path == "/health":
+            body = {"status": "ok", "version": "0.40.0-test"}
+        elif self.path == "/usage":
+            body = [{"usage": {}, "source": "codexbar-fixture"}]
+        else:
+            self.send_response(404)
+            self.end_headers()
+            return
+        data = json.dumps(body).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+
+def main():
+    port = int(sys.argv[sys.argv.index("--port") + 1])
+    ThreadingHTTPServer(("127.0.0.1", port), Handler).serve_forever()
+
+
+if __name__ == "__main__":
+    main()
+'''
+
+
+@pytest.fixture
+def fake_codexbar_bin(tmp_path: Path) -> str:
+    """Hermetic official-binary stand-in via CODEXBAR_BIN (no host binary)."""
+    exe = tmp_path / "codexbar"
+    exe.write_text(_FAKE_CODEXBAR_SRC)
+    exe.chmod(0o755)
+    return str(exe)
 
 
 # ---------------------------------------------------------------------------
@@ -64,7 +116,7 @@ def test_cli_main_module(cli_module_dir: Path):
     """python -m codexbar_usage should work."""
     result = subprocess.run(
         [sys.executable, "-m", "codexbar_usage", "--help"],
-        capture_output=True, text=True, timeout=10,
+        capture_output=True, text=True, timeout=10, check=False,
         env={**os.environ, "PYTHONPATH": str(cli_module_dir)},
     )
     assert result.returncode == 0, f"CLI failed: {result.stderr}"
@@ -103,8 +155,9 @@ def test_serve_command_exists(cli_module_dir: Path):
 
 def test_server_health_endpoint(unused_port: int):
     """Start the server and verify /health responds with {status: ok}."""
-    from codexbar_usage.server import run_server_in_thread
     import urllib.request
+
+    from codexbar_usage.server import run_server_in_thread
 
     thread = run_server_in_thread(port=unused_port)
     try:
@@ -120,7 +173,7 @@ def test_server_health_endpoint(unused_port: int):
                         assert data["status"] == "ok"
                         ready = True
                         break
-            except Exception:
+            except (OSError, ValueError):
                 time.sleep(0.5)
 
         assert ready, "Server did not become ready within 10s"
@@ -134,8 +187,9 @@ def test_server_health_endpoint(unused_port: int):
 
 def test_usage_endpoint_returns_list(unused_port: int):
     """The /usage endpoint should return a JSON list (possibly empty)."""
-    from codexbar_usage.server import run_server_in_thread
     import urllib.request
+
+    from codexbar_usage.server import run_server_in_thread
 
     thread = run_server_in_thread(port=unused_port)
     try:
@@ -149,7 +203,7 @@ def test_usage_endpoint_returns_list(unused_port: int):
                     if resp.status == 200:
                         ready = True
                         break
-            except Exception:
+            except (OSError, ValueError):
                 time.sleep(0.5)
 
         assert ready, "Server did not become ready"
@@ -167,13 +221,13 @@ def test_usage_endpoint_returns_list(unused_port: int):
 # Test: GUI server_launcher can detect the CLI
 # ---------------------------------------------------------------------------
 
-def test_server_launcher_detects_cli(gui_module_dir: Path):
+def test_server_launcher_detects_cli(gui_module_dir: Path, fake_codexbar_bin: str, monkeypatch):
     """server_launcher._find_cli() should return a valid path."""
     sys.path.insert(0, str(gui_module_dir))
+    monkeypatch.setenv("CODEXBAR_BIN", fake_codexbar_bin)
     from codexbar_gui.server_launcher import _find_cli
     cli = _find_cli()
-    assert cli is not None
-    assert len(cli) > 0
+    assert cli == [fake_codexbar_bin]
 
 
 def test_server_launcher_check_server_fails_on_closed_port(unused_port: int):
@@ -187,10 +241,13 @@ def test_server_launcher_check_server_fails_on_closed_port(unused_port: int):
 # Test: GUI server_launcher can start CLI server
 # ---------------------------------------------------------------------------
 
-def test_server_launcher_start_server(unused_port: int, gui_module_dir: Path):
+def test_server_launcher_start_server(
+    unused_port: int, gui_module_dir: Path, fake_codexbar_bin: str, monkeypatch
+):
     """start_server should launch the CLI serve command and wait for readiness."""
     sys.path.insert(0, str(gui_module_dir))
-    from codexbar_gui.server_launcher import start_server, kill_server
+    monkeypatch.setenv("CODEXBAR_BIN", fake_codexbar_bin)
+    from codexbar_gui.server_launcher import kill_server, start_server
 
     success, proc = start_server(port=unused_port, wait=True, timeout=30)
     assert success is True, "start_server should succeed"
@@ -198,13 +255,17 @@ def test_server_launcher_start_server(unused_port: int, gui_module_dir: Path):
     kill_server()
 
 
-def test_server_launcher_fetch_data(unused_port: int, gui_module_dir: Path):
+def test_server_launcher_fetch_data(
+    unused_port: int, gui_module_dir: Path, fake_codexbar_bin: str, monkeypatch
+):
     """After starting via server_launcher, data should be fetchable via HTTP."""
     sys.path.insert(0, str(gui_module_dir))
     import urllib.request
-    from codexbar_gui.server_launcher import start_server, kill_server
 
-    success, proc = start_server(port=unused_port, wait=True, timeout=30)
+    monkeypatch.setenv("CODEXBAR_BIN", fake_codexbar_bin)
+    from codexbar_gui.server_launcher import kill_server, start_server
+
+    success, _proc = start_server(port=unused_port, wait=True, timeout=30)
     assert success, "Server should start"
 
     try:

@@ -22,6 +22,6 @@ The current install entrypoints are executable but not self-guiding: a user can 
 
 ## Impact
 
-- Affected files likely include `Install-AIPC-Windows.ps1`, `install-aipc-linux.sh`, `targets/windows/*.ps1`, `README.md`, and `targets/windows/README.md`.
+- Affected files likely include `install-aipc-windows.ps1`, `install-aipc-linux.sh`, `targets/windows/*.ps1`, `README.md`, and `targets/windows/README.md`.
 - No module changes are expected.
 - No new secrets, service startup, LiteLLM routing, bootc renderer, or Ansible renderer behavior is expected.

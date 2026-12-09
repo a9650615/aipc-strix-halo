@@ -8,6 +8,7 @@ bootc switch.
 from __future__ import annotations
 
 import importlib.util
+import logging
 import os
 import subprocess
 import sys
@@ -34,6 +35,7 @@ DEFAULT_ENDPOINT_FILE = REPO_ROOT / "modules" / "system-aipc-portal" / "env" / "
 INSTALLED_ENDPOINT_FILE = Path("/etc/aipc/env.d/system-aipc-portal/endpoint")
 DEFAULT_URL = "http://127.0.0.1:7080"
 PORTAL_UNIT = "aipc-portal.service"
+logger = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -171,7 +173,7 @@ def http_probe(url: str, timeout: float = 2.0) -> tuple[bool, str]:
         with urllib.request.urlopen(url, timeout=timeout) as resp:
             body = resp.read().decode(errors="replace")[:80].replace("\n", " ")
             return True, f"{resp.status} {body}".strip()
-    except Exception as exc:  # noqa: BLE001
+    except (OSError, ValueError) as exc:
         return False, str(exc)
 
 
@@ -186,9 +188,12 @@ class CardProbe:
     def ok(self) -> bool:
         if self.meta.health is not None and self.health_ok is False:
             return False
-        if self.meta.systemd and self.unit_state not in ("active", "n/a", "not probed"):
-            if self.health_ok is not True:
-                return False
+        if (
+            self.meta.systemd
+            and self.unit_state not in ("active", "n/a", "not probed")
+            and self.health_ok is not True
+        ):
+            return False
         if self.meta.health is not None:
             return bool(self.health_ok)
         if self.meta.systemd:
@@ -347,7 +352,7 @@ def portal_status(url: str) -> str:
     try:
         with urllib.request.urlopen(url.rstrip("/") + "/healthz", timeout=2) as response:
             return "running" if 200 <= response.status < 300 else "unhealthy"
-    except Exception:
+    except (OSError, ValueError):
         return "unreachable"
 
 
@@ -439,9 +444,7 @@ def matches_open_portal_intent(text: str) -> bool:
     has_noun = _has_portal_noun(compact, raw)
     has_verb = any(v in raw or v in compact for v in _OPEN_PORTAL_VERBS)
     # Noun alone is enough for very short STT (just "dashboard").
-    if has_noun and (has_verb or len(compact) <= 24):
-        return True
-    return False
+    return has_noun and (has_verb or len(compact) <= 24)
 
 
 def start_portal_background(
@@ -471,8 +474,12 @@ def start_portal_background(
                 if portal_status(url) == "running":
                     return True
                 time.sleep(0.15)
-    except Exception:
-        pass
+    except (OSError, subprocess.SubprocessError) as exc:
+        logger.warning(
+            "systemctl start %s failed, falling back to background serve: %s",
+            PORTAL_UNIT,
+            exc,
+        )
 
     root = package_root()
     if root is None and not (REPO_ROOT / "tools" / "aipc_lib").is_dir():
@@ -530,7 +537,7 @@ def start_portal_background(
             cwd=cwd,
         )
         pid_path.write_text(str(child.pid), encoding="utf-8")
-    except Exception:
+    except (OSError, ValueError):
         log_f.close()
         return False
 
@@ -555,8 +562,8 @@ def ensure_portal_running(url: str | None = None) -> bool:
             host = parsed.hostname
         if parsed.port:
             port = parsed.port
-    except Exception:
-        pass
+    except ValueError as exc:
+        logger.debug("ignoring unparsable portal URL %r: %s", target, exc)
     return start_portal_background(host=host, port=port)
 
 
@@ -612,7 +619,7 @@ def open_portal(
                 return
             subprocess.check_call(argv, env=env, timeout=10)
             return
-        except Exception:
+        except (OSError, subprocess.SubprocessError):
             try:
                 webbrowser.open(url)
                 return
@@ -631,7 +638,7 @@ def ensure_and_open_portal(url: str | None = None) -> tuple[bool, str]:
         return False, f"无法启动 AIPC 面板（{target}）。请先执行 aipc portal serve。"
     try:
         open_portal(target)
-    except Exception as exc:
+    except (RuntimeError, OSError, ValueError) as exc:
         return False, f"面板已在 {target} 运行，但打开浏览器失败：{exc}"
     return True, f"已打开 AIPC 管理面板：{target}/"
 
@@ -692,7 +699,7 @@ def _try_import_registry():
         import aipc_portal.registry as reg  # type: ignore
 
         return reg
-    except Exception:
+    except ImportError:
         spec = importlib.util.spec_from_file_location("aipc_portal_registry", reg_path)
         if spec is None or spec.loader is None:
             return None

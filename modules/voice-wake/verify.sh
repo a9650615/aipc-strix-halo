@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-this_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+this_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
 lib="$this_dir/files/usr/lib/aipc-voice"
 wake="$lib/aipc_voice_wake.py"

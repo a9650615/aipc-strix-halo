@@ -20,7 +20,7 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, Optional
+from typing import Any
 
 import click
 from rich.console import Console
@@ -155,10 +155,10 @@ def aggregate_by_provider(rows: list[UsageRow]) -> dict[str, dict[str, Any]]:
     return agg
 
 
-def ensure_codexbar_on_path() -> Optional[Path]:
+def ensure_codexbar_on_path() -> Path | None:
     """Make ``codexbar_usage`` importable; return package root or None."""
     try:
-        import codexbar_usage  # noqa: F401
+        import codexbar_usage
 
         return Path(codexbar_usage.__file__).resolve().parent.parent  # type: ignore[name-defined]
     except ImportError:
@@ -169,7 +169,7 @@ def ensure_codexbar_on_path() -> Optional[Path]:
         if path not in sys.path:
             sys.path.insert(0, path)
         try:
-            import codexbar_usage  # noqa: F401
+            import codexbar_usage
 
             return _USAGE_PKG
         except ImportError:

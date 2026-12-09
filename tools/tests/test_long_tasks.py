@@ -12,8 +12,11 @@ AGENT = ROOT / "modules/agent-orchestrator/files/usr/lib/aipc-agent"
 sys.path.insert(0, str(AGENT))
 
 
-def test_dispatch_tool_and_mode_are_independent():
+def test_dispatch_tool_and_mode_are_independent(monkeypatch):
     """Long markers must NOT force Hermes; tool choice is separate."""
+    # Legacy dispatch contract; the authoritative router deliberately
+    # sends multi-step search to hermes (covered by test_router.py).
+    monkeypatch.setenv("AIPC_ROUTER_AUTHORITATIVE", "0")
     os.environ["AIPC_DISPATCH_LLM"] = "0"  # keyword path only
     from aipc_agent.graphs import (
         plan_dispatch,
@@ -22,12 +25,15 @@ def test_dispatch_tool_and_mode_are_independent():
         wants_long_mode,
     )
 
-    # Long + search-ish → daily_assistant long (not hermes)
+    # Long + search-ish: multi-step search takes the hermes/grounding
+    # lane with mode=long (lane and mode are decided separately).
     p = plan_dispatch("后台慢慢做，帮我搜一下 python 教程", "voice-1")
-    assert p["target"] == "daily_assistant"
+    assert p["target"] == "hermes"
     assert p["mode"] == "long"
     assert wants_long_mode("后台慢慢做，帮我搜一下 python 教程") is True
-    assert wants_hermes("后台慢慢做，帮我搜一下 python 教程") is False
+    # Keyword fn now also lanes long multi-step search to hermes; mode and
+    # lane remain independent axes (see hermes+short case below).
+    assert wants_hermes("后台慢慢做，帮我搜一下 python 教程") is True
 
     # Coding → hermes; without long markers → short
     p2 = plan_dispatch("帮我写代码修一下 bug", "s")
@@ -44,9 +50,9 @@ def test_dispatch_tool_and_mode_are_independent():
     assert p3b["target"] == "hermes"
     assert p3b["mode"] == "long"
 
-    # Pure chat not long
+    # Pure chat not long (lane for live weather grounding is a
+    # router/fallback decision covered in test_router.py)
     assert wants_long_mode("今天天气怎么样") is False
-    assert plan_dispatch("今天天气怎么样", "s")["target"] == "respond"
     assert plan_dispatch("今天天气怎么样", "s")["mode"] == "short"
 
     assert wants_job_status("任务进度怎么样") is True
@@ -136,9 +142,11 @@ def test_hermes_node_uses_dispatch_mode_not_markers(monkeypatch):
     monkeypatch.setattr(hermes_bridge, "run", fake_run)
     monkeypatch.setattr(task_jobs, "async_enabled", lambda: True)
     submitted = []
+    submit_kwargs = []
 
     def fake_submit(worker, text, session_id, fn, **kwargs):
         submitted.append(worker)
+        submit_kwargs.append(kwargs)
         return {
             "status": "accepted",
             "job_id": "x",
@@ -157,11 +165,16 @@ def test_hermes_node_uses_dispatch_mode_not_markers(monkeypatch):
     assert "hermes" in out["text"]
     assert calls == []  # sync run not called yet (fn deferred)
 
-    # mode=short → sync run
+    # mode=short → auto-detach submit with an inline grace window: the
+    # turn starts inline but past DETACH_S it falls back to background,
+    # exactly like mode=long (no marker required). The fake submit does
+    # not execute fn, so the bridge still has not run synchronously.
     submitted.clear()
+    submit_kwargs.clear()
     out2 = graphs._hermes_node(
         {"text": "写代码", "session_id": "voice-1", "target": "hermes", "mode": "short"}
     )
-    assert submitted == []
-    assert calls and calls[0]["long_task"] is False
-    assert out2["text"] == "ok"
+    assert submitted == ["hermes"]
+    assert submit_kwargs and submit_kwargs[0].get("grace_s") == graphs.DETACH_S
+    assert calls == []
+    assert out2.get("background") is True

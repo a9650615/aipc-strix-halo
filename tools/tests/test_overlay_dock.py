@@ -165,7 +165,7 @@ def test_compute_geom_short_result_stays_right(monkeypatch):
 
     panel._state = "bg_task"
     panel._mini = True
-    x_listen, *_ = panel._compute_geom(body_len=0, long_form=False, mini=True)
+    _x_listen, *_ = panel._compute_geom(body_len=0, long_form=False, mini=True)
 
     panel._state = "done"
     panel._mini = False

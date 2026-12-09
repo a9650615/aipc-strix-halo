@@ -1,7 +1,7 @@
 ## Context
 
 The repository now has root entrypoints for both sides of the install flow:
-`Install-AIPC-Windows.ps1` delegates to Windows no-USB staging, and
+`install-aipc-windows.ps1` delegates to Windows no-USB staging, and
 `install-aipc-linux.sh` delegates to `tools/bootstrap.sh` after the installed
 Bazzite system boots. The remaining gap is user guidance: the scripts are still
 bare commands, so a user cannot see the full path, prerequisites, safe choices,

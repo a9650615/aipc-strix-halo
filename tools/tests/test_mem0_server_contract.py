@@ -6,9 +6,18 @@ import types
 from pathlib import Path
 
 
+class _FakeMemoryFactory:
+    # server.py annotates `_memory: Memory | None` eagerly (no future
+    # annotations import), so the fake must be a class for `X | None` to
+    # work on Python 3.12 (3.14 defers annotations and hid this).
+    @staticmethod
+    def from_config(config):
+        return None
+
+
 def _load_server_module(monkeypatch):
     fastapi = types.SimpleNamespace(FastAPI=lambda **kwargs: _FakeApp())
-    mem0 = types.SimpleNamespace(Memory=types.SimpleNamespace(from_config=lambda config: None))
+    mem0 = types.SimpleNamespace(Memory=_FakeMemoryFactory)
     pydantic = types.SimpleNamespace(BaseModel=_BaseModel)
     monkeypatch.setitem(sys.modules, "fastapi", fastapi)
     monkeypatch.setitem(sys.modules, "mem0", mem0)
@@ -98,26 +107,30 @@ def test_add_memory_without_app_id_leaves_metadata_untouched(monkeypatch):
 
 
 def test_search_uses_flat_and_filter_for_all_scopes(monkeypatch):
-    # real mem0ai Memory.search() requires filters as a flat dict (at least
-    # one of user_id/agent_id/run_id at top level); multiple keys AND
-    # together, and arbitrary metadata keys (like app_id, once folded into
-    # metadata by add_memory) can ride alongside as extra flat filter keys --
-    # verified against the real library + real pgvector backend.
+    # Since 7145f67 the endpoint calls the internal _search_vector_store
+    # directly (Memory.search() refuses filters without an entity scope,
+    # but unscoped free-text search is the management-UI common case; the
+    # pgvector backend tolerates {}). Scope is still the flat AND dict:
+    # entity keys plus app_id as a plain equality filter.
     server = _load_server_module(monkeypatch)
     seen = {}
 
     class FakeMemory:
-        def search(self, query, **kwargs):
-            seen.update(kwargs)
-            return {"results": []}
+        def _search_vector_store(self, query, filters, limit):
+            seen.update({"query": query, "filters": filters, "limit": limit})
+            return []
 
     monkeypatch.setattr(server, "_get_memory", lambda: FakeMemory())
     req = server.SearchRequest(query="q", user_id="u", agent_id="a", app_id="app", run_id="r", limit=3)
 
-    server.search_memories(req)
+    result = server.search_memories(req)
 
-    assert seen["top_k"] == 3
-    assert seen["filters"] == {"user_id": "u", "agent_id": "a", "run_id": "r", "app_id": "app"}
+    assert seen == {
+        "query": "q",
+        "filters": {"user_id": "u", "agent_id": "a", "run_id": "r", "app_id": "app"},
+        "limit": 3,
+    }
+    assert result == {"results": []}
 
 
 def test_list_memories_bypasses_get_all_entity_validation(monkeypatch):
@@ -135,12 +148,14 @@ def test_list_memories_bypasses_get_all_entity_validation(monkeypatch):
 
     monkeypatch.setattr(server, "_get_memory", lambda: FakeMemory())
 
+    # Since 7145f67 the endpoint over-fetches up to _LIST_FETCH_CAP and
+    # sorts/slices server-side (pgvector list() has no ORDER BY).
     result = server.list_memories(user_id="u", app_id="app", limit=7)
-    assert calls == [({"user_id": "u", "app_id": "app"}, 7, False, 7)]
+    assert calls == [({"user_id": "u", "app_id": "app"}, 10000, False, 10000)]
     assert result == {"results": [{"id": "m1"}]}
 
     server.list_memories()
-    assert calls[-1] == ({}, 50, False, 50)
+    assert calls[-1] == ({}, 10000, False, 10000)
 
 
 def test_delete_memory_forwards_id(monkeypatch):

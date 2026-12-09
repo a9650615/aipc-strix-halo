@@ -7,11 +7,10 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-
 PORTAL_LIB = Path(__file__).parents[2] / "modules/system-aipc-portal/files/usr/lib/aipc-portal"
 sys.path.insert(0, str(PORTAL_LIB))
 
-from aipc_portal import server  # noqa: E402
+from aipc_portal import server
 
 
 def test_portal_serves_spa_and_dashboard_api(tmp_path: Path, monkeypatch) -> None:
@@ -89,7 +88,7 @@ def test_portal_proxies_mem0_list_search_delete(monkeypatch) -> None:
 
         do_GET = do_POST = do_DELETE = _record
 
-        def log_message(self, format: str, *args: object) -> None:  # noqa: A003
+        def log_message(self, format: str, *args: object) -> None:
             return
 
     upstream = server.ThreadingHTTPServer(("127.0.0.1", 0), FakeMem0)

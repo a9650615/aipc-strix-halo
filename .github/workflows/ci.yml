@@ -12,16 +12,27 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install dependencies
-        run: pip install -e tools pytest pytest-asyncio shellcheck-py yamllint ruff
-      - name: Ruff
-        run: ruff check tools
-      - name: ShellCheck
         run: |
-          find modules \( -name 'verify.sh' -o -name 'post-install.sh' \) \
-            -exec shellcheck -S warning {} +
-          find modules -path '*/env/*.sh' -exec shellcheck -S warning {} +
-          shellcheck -S warning tools/bootstrap.sh tools/system-update.sh
+          pip install -e tools pytest pytest-asyncio shellcheck-py yamllint "ruff==0.17.6"
+          pip install -r modules/agent-orchestrator/files/usr/lib/aipc-agent/requirements.txt
+      - name: Repo structure
+        run: python tools/check_repo_structure.py
+      - name: Ruff
+        run: |
+          ruff check tools
+          ruff check modules --select F821
+      - name: ShellCheck
+        run: git ls-files '*.sh' | xargs shellcheck -S warning
       - name: YAMLlint
-        run: yamllint -d relaxed modules .github
+        run: yamllint --config-file .yamllint.yaml modules .github
       - name: Pytest
-        run: pytest tools/tests
+        # One invocation per suite: each suite inserts its own shipped-tree
+        # path at import time, so a single process lets collections pollute
+        # each other's sys.path/sys.modules (observed as namespace-package
+        # import errors that never happen standalone).
+        run: |
+          pytest tools/tests --import-mode=importlib -q
+          pytest modules/agent-orchestrator/tests --import-mode=importlib -q
+          pytest modules/dev-ai-codexbar-usage/tests --import-mode=importlib -q
+          pytest modules/system-aipc-portal/tests --import-mode=importlib -q
+          pytest modules/voice-pipecat/tests --import-mode=importlib -q

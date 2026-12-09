@@ -10,7 +10,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).parents[1]))
 
-from aipc_lib.peer_mcp_events import (  # noqa: E402
+from aipc_lib.peer_mcp_events import (
     append_event,
     clip_output,
     fold_events,

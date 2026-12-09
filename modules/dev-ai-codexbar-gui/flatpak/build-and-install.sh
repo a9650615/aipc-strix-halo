@@ -86,5 +86,5 @@ echo "Installed: ${APP_ID}"
 flatpak info "${APP_ID}" 2>/dev/null || flatpak info --user "${APP_ID}"
 echo
 echo "Run:  flatpak run ${APP_ID}"
-echo "Apps: look for “CodexBar” in the application menu"
+echo "Apps: look for 'CodexBar' in the application menu"
 echo "Host codexbar CLI must remain on PATH (shim uses flatpak-spawn --host)"

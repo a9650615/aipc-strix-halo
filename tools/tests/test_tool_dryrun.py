@@ -1,7 +1,6 @@
 """Dry-run agent tools + timeout alignment — real imports, bounded waits."""
 from __future__ import annotations
 
-import importlib.util
 import os
 import sys
 import time
@@ -55,7 +54,7 @@ def test_timeout_matrix_voice_gt_hermes_voice():
 
 
 def test_raw_tool_dryruns_return_status_quickly():
-    from aipc_agent_tools_calendar.backends import lookup_events, lookup_email
+    from aipc_agent_tools_calendar.backends import lookup_email, lookup_events
     from aipc_agent_tools_search.search import search_searxng, search_tavily
     from aipc_agent_tools_usage.usage import lookup_usage
 
@@ -89,7 +88,7 @@ def test_files_read_wrapper_denied_not_crash():
     # Load daily_assistant from source tree if deps present
     try:
         from aipc_agent.daily_assistant import files_read
-    except Exception as exc:
+    except ImportError as exc:
         pytest.skip(f"daily_assistant import needs langgraph: {exc}")
     t0 = time.monotonic()
     r = files_read.invoke({"path": "/etc/hosts"})
@@ -99,9 +98,9 @@ def test_files_read_wrapper_denied_not_crash():
 
 def test_route_negatives_and_humanize():
     try:
-        from aipc_agent.graphs import _route, wants_hermes, wants_daily_assistant
         from aipc_agent import ux_bridge
-    except Exception as exc:
+        from aipc_agent.graphs import _route, wants_daily_assistant, wants_hermes
+    except ImportError as exc:
         pytest.skip(f"graphs import: {exc}")
     assert _route({"text": "帮我写一首诗", "session_id": "s"}) == "respond"
     assert wants_hermes("shell 是什么") is False
@@ -119,9 +118,9 @@ def test_tool_node_path_with_mocked_llm():
     try:
         from unittest.mock import patch
 
-        from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
         from aipc_agent import daily_assistant as da
-    except Exception as exc:
+        from langchain_core.messages import AIMessage
+    except ImportError as exc:
         pytest.skip(f"deps: {exc}")
 
     # AIMessage that requests usage_lookup then finishes after tool result
@@ -153,7 +152,15 @@ def test_tool_node_path_with_mocked_llm():
         graph = da.daily_assistant()
         t0 = time.monotonic()
         result = graph.invoke(
-            {"text": "查一下用量", "session_id": "s-tool-loop", "messages": []}
+            {
+                "text": "查一下用量",
+                "session_id": "s-tool-loop",
+                "messages": [],
+                # DailyAssistantState requires these (production caller
+                # _daily_assistant_node always sets them from the envelope).
+                "data_scopes": ["prompt"],
+                "interaction": "foreground",
+            }
         )
         elapsed = time.monotonic() - t0
     assert elapsed < 20, f"tool loop too slow: {elapsed:.1f}s"

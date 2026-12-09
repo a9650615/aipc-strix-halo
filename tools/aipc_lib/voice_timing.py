@@ -61,7 +61,7 @@ def _fmt_ms(v: object) -> str:
 
 def _fmt_row(r: dict) -> str:
     return (
-        f"{str(r.get('path', '?')):6} "
+        f"{r.get('path', '?')!s:6} "
         f"perceived={_fmt_ms(r.get('perceived_ms')):>8} "
         f"llm_ttft={_fmt_ms(r.get('llm_ttft_ms')):>8} "
         f"tts_ttfa={_fmt_ms(r.get('tts_ttfa_ms')):>8} "

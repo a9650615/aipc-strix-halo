@@ -11,7 +11,7 @@ sys.path.insert(0, str(AGENT))
 
 
 def test_parse_prompt_and_task():
-    from aipc_agent.session_pending import parse_prompt_and_task, parse_oneshot
+    from aipc_agent.session_pending import parse_oneshot, parse_prompt_and_task
 
     pt = parse_prompt_and_task("提示词：你是严谨工程师。任务：重构 auth 模块")
     assert pt is not None

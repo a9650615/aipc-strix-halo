@@ -45,6 +45,7 @@ def run_all(mods: list[Module]) -> list[Result]:
             ["/bin/sh", str(verify)],
             capture_output=True,
             text=True,
+            check=False,
         )
         msg = (proc.stdout + proc.stderr).strip()
         if proc.returncode == 0:
@@ -143,11 +144,13 @@ def check_vector_count(
     """
     try:
         import psycopg2
-
+    except ImportError:
+        return None
+    try:
         with psycopg2.connect(dsn) as conn, conn.cursor() as cur:
             cur.execute("SELECT count(*) FROM rag_chunks")
             count = cur.fetchone()[0]
-    except Exception:
+    except psycopg2.Error:
         return None
 
     if count > threshold:
