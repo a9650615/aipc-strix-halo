@@ -727,17 +727,22 @@ fails when any of these break; keep this list and the script in sync:
 | `modules/voice-pipecat/tests/` | 2 files | yes (after conftest path fix) | tools deps; Qt parts skip without PySide6 |
 | `modules/dev-ai-codexbar-gui/tests/` | 61 collected | **no** | PySide6 + GUI libs — not installed in CI; documented exclusion |
 
-Pre-existing `tools/tests/` failures on `main` (host venv, tools deps only:
-21 failed / 431 passed / 26 skipped; with agent requirements installed:
-17 failed — mostly stale tests vs intentionally changed behaviour, masked
-for months by root cause #1) are being paid down test-side in the cleanup
-PR where the code change was intentional; the acceptance bar for pytest is
-zero regressions vs that baseline in the same environment, plus a green
-Pytest step in CI. Host-local numbers are not the CI truth: several suites
-import host live copies (`/var/lib/aipc-agent`) or read real user data
-files when present, so only the CI run (clean checkout, no host state)
-decides. Verification tiers per CLAUDE.md §9: this cleanup claims Static +
-Render-verified only — no `bootc switch`, no hardware verification.
+Pre-existing failures on `main` (host venv, tools deps only: `tools/tests/`
+21 failed / 431 passed / 26 skipped; with agent requirements: 17 failed —
+mostly stale tests vs intentionally changed behaviour, masked for months
+by root cause #1) were paid down in the cleanup PR: test-side where the
+product change was intentional, code-side where the shipped heuristic was
+wrong (router analyze creative-writing/`research` misroutes), and
+hermetic fixtures where the test depended on host state (fake official
+codexbar binary via `CODEXBAR_BIN` instead of skipping). No new
+skip/xfail was added to make CI green. Final CI (clean checkout): all
+five wired suites green — 705 passed / 32 skipped / 0 failed (tools 467,
+agent-orchestrator 110 + 5 subtests, codexbar-usage 104, portal 7, voice
+17). Host-local numbers are not the CI truth: several suites import host
+live copies (`/var/lib/aipc-agent`) or read real user data files when
+present, so only the CI run decides. Verification tiers per CLAUDE.md §9:
+this cleanup claims Static + Render-verified only — no `bootc switch`,
+no hardware verification.
 
 ### 14.5 Known issues deliberately not fixed here
 
