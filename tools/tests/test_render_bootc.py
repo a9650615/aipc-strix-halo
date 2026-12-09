@@ -35,14 +35,25 @@ def test_env_build_date(two_mods: list[Module]) -> None:
     assert "ENV AIPC_BUILD_DATE=2026-06-28" in out
 
 
-def test_aggregated_rpm_ostree(two_mods: list[Module]) -> None:
-    out = render(two_mods, base="base:latest", image_ref="x", build_date="d")
-    assert "RUN rpm-ostree install -y" in out
-    assert "pkg-a1" in out
+def test_aggregated_dnf5_install(two_mods: list[Module], tmp_path: Path) -> None:
+    # Duplicate across modules must be deduped (real modules repeat
+    # python3-pyyaml etc.); build-time install is dnf5, never
+    # rpm-ostree (not booted via libostree inside a container build).
+    dup = tmp_path / "mod-dup"
+    dup.mkdir()
+    out = render(
+        [*two_mods, Module(name="mod-dup", path=dup, packages=["pkg-a1"], kargs=[])],
+        base="base:latest",
+        image_ref="x",
+        build_date="d",
+    )
+    assert "RUN dnf5 install -y" in out
+    assert "rpm-ostree install" not in out
+    assert "dnf5 clean all" in out
     assert "pkg-b1" in out
-    # single RUN for all packages
-    lines = [ln for ln in out.splitlines() if "rpm-ostree install" in ln]
+    lines = [ln for ln in out.splitlines() if "dnf5 install" in ln]
     assert len(lines) == 1
+    assert out.count("pkg-a1") == 1
 
 
 def test_kargs_appended(two_mods: list[Module]) -> None:

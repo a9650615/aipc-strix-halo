@@ -115,7 +115,7 @@ Real hardware, this session (Strix Halo, gfx1151), full round trip —
    Containerfile uses) without the fix, then confirmed
    `rpm-ostree install -y python3-devel` (exactly what `packages.txt`
    triggers, per `render_bootc.py`'s single aggregated
-   `RUN rpm-ostree install` line run before any module's `post-install.sh`)
+   `RUN dnf5 install` line run before any module's `post-install.sh`)
    + `pip install -r requirements.txt` succeeds cleanly:
    `ALL OK 1.3.14 2.9.1+rocm6.4`. This is the same base image, same Python
    3.14, same missing-wheel problem the real `bootc render` build will hit

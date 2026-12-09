@@ -2,6 +2,8 @@ name: Build Image
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   schedule:
     - cron: "17 6 * * 1"
   workflow_dispatch:
@@ -38,20 +40,35 @@ jobs:
       - name: Set build date
         id: date
         run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-      - name: Render Containerfile
-        run: |
-          aipc render bootc \
-            --image-ref ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ steps.date.outputs.date }} \
-            --build-date ${{ steps.date.outputs.date }} \
-            --out targets/bootc/Containerfile
+      # Tag safety: only main builds may move the live rolling/stable
+      # tags aipc boots from. PR builds and manual dispatches on a
+      # feature branch publish under a ci-* test tag instead, so a
+      # broken or unreviewed branch can never overwrite the running
+      # system's tag before merge.
       - name: Compute tags
         id: tags
         run: |
-          tags="rolling ${{ steps.date.outputs.date }}"
-          if [ "${{ github.event.inputs.promote_stable }}" = "true" ]; then
-            tags="${tags} stable"
+          date_tag="${{ steps.date.outputs.date }}"
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            tags="ci-pr-${{ github.event.pull_request.number }}"
+          elif [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            tags="rolling ${date_tag}"
+            if [ "${{ github.event.inputs.promote_stable }}" = "true" ]; then
+              tags="${tags} stable"
+            fi
+          else
+            slug=$(printf '%s' "$GITHUB_REF_NAME" | tr '[:upper:]' '[:lower:]' | sed -E 's/[^a-z0-9._-]+/-/g; s/^-+//; s/-+$//' | cut -c1-60)
+            tags="ci-test-${slug}-${date_tag}"
           fi
+          primary=$(printf '%s' "$tags" | awk '{print $1}')
           echo "tags=${tags}" >> "$GITHUB_OUTPUT"
+          echo "primary=${primary}" >> "$GITHUB_OUTPUT"
+      - name: Render Containerfile
+        run: |
+          aipc render bootc \
+            --image-ref ${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ steps.tags.outputs.primary }} \
+            --build-date ${{ steps.date.outputs.date }} \
+            --out targets/bootc/Containerfile
       - name: Build image
         id: build
         uses: redhat-actions/buildah-build@v2
@@ -61,13 +78,17 @@ jobs:
           containerfiles: targets/bootc/Containerfile
           layers: true
           oci: true
+      # Fork PRs get a read-only GITHUB_TOKEN and cannot push packages;
+      # same-repo PRs (and all main builds) push their computed tags.
       - name: Login to ghcr.io
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: redhat-actions/podman-login@v1
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.repository_owner }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: Push image
+        if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
         uses: redhat-actions/push-to-registry@v2
         with:
           image: ${{ steps.build.outputs.image }}

@@ -25,19 +25,18 @@ from aipc_lib import model_presets as model_presets_mod
 from aipc_lib import models as models_mod
 from aipc_lib import opencode_sync as opencode_sync_mod
 from aipc_lib import panel_mirror as panel_mirror_mod
+from aipc_lib import portal as portal_mod
 from aipc_lib import rag as rag_mod
-from aipc_lib import screen_client
-from aipc_lib import secrets
+from aipc_lib import screen_client, secrets
 from aipc_lib import status_dashboard as status_mod
 from aipc_lib import storage_reclaim as storage_reclaim_mod
 from aipc_lib import tools_menu as tools_menu_mod
-from aipc_lib import portal as portal_mod
 from aipc_lib import voice_ops as voice_ops_mod
 from aipc_lib import voice_ux as voice_ux_mod
 from aipc_lib.codexbar_usage import usage_cli
 from aipc_lib.modules import discover
-from aipc_lib.render_bootc import render as render_bootc
 from aipc_lib.render_ansible import render as render_ansible
+from aipc_lib.render_bootc import render as render_bootc
 
 # ponytail: parents[2] assumes tools/aipc_lib/cli.py → repo root
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -45,7 +44,17 @@ MODULES_ROOT = REPO_ROOT / "modules"
 
 _DEFAULT_BOOTC_OUT = "targets/bootc/Containerfile.generated"
 _DEFAULT_ANSIBLE_OUT = "targets/ansible/site.generated.yml"
-_DEFAULT_BASE = "ghcr.io/ublue-os/bazzite-dx:stable"
+# Pinned by digest (tag kept for readability): the F44 base the running
+# aipc host actually booted from — bazzite-dx 44.20261026. Source: the
+# booted deployment's `org.opencontainers.image.base.digest` annotation
+# in `rpm-ostree status --json`, corroborated by
+# `skopeo inspect docker://ghcr.io/ublue-os/bazzite-dx:44.20261026`.
+# Do NOT float on :stable: it silently jumped F44 -> F45 on 2026-11-03.
+# Upgrade procedure (incl. moving to F45): docs/system-update.md
+_DEFAULT_BASE = (
+    "ghcr.io/ublue-os/bazzite-dx:44.20261026"
+    "@sha256:8b017f598e5da6c87d7d7ac0a9fc8a2354c924b5f734125d59c4fd09c0a4f593"
+)
 
 
 @click.group()
@@ -160,11 +169,11 @@ def power_guard_status() -> None:
 
     svc = subprocess.run(
         ["systemctl", "is-active", POWER_GUARD_UNIT],
-        capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
     ).stdout.strip() or "unknown"
     enabled = subprocess.run(
         ["systemctl", "is-enabled", POWER_GUARD_UNIT],
-        capture_output=True, text=True,
+        check=False, capture_output=True, text=True,
     ).stdout.strip() or "unknown"
     sentinel = os.path.exists(POWER_GUARD_SENTINEL)
     state: dict = {}
@@ -495,7 +504,7 @@ def _providers_sync_all() -> bool:
     for name, sync_fn, target in consumers:
         try:
             model_ids = sync_fn()
-        except Exception as e:
+        except Exception as e:  # noqa: BLE001 — per-consumer failure is skipped by design (see docstring)
             click.echo(f"{name}: SKIPPED ({e})", err=True)
             continue
         any_ok = True
@@ -864,9 +873,8 @@ def models_use(
         if u.backend == "ollama":
             if not _ollama_unload(u.model_id):
                 sys.exit(1)
-        elif u.backend == "lemonade":
-            if not _lemonade_unload(u.model_id):
-                sys.exit(1)
+        elif u.backend == "lemonade" and not _lemonade_unload(u.model_id):
+            sys.exit(1)
 
     if plan.warm and not no_warm:
         click.echo(f"  warm: {plan.warm.alias} ({plan.warm.backend}: {plan.warm.model_id})")
