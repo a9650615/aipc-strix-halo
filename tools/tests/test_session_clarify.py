@@ -13,12 +13,27 @@ sys.path.insert(0, str(AGENT))
 def test_coding_triggers_clarify_then_resolves():
     os.environ["AIPC_CLARIFY"] = "1"
     os.environ["AIPC_CLASSIFIER"] = "0"  # keyword/rules only
+    # CLARIFY_MODE is frozen at import time; an earlier test file may have
+    # imported session_pending with the default "auto" mode, under which a
+    # coding ask with a concrete task body skips the clarify. Reload so
+    # this test exercises the "always" branch it sets up above.
+    import importlib
+
     from aipc_agent import graphs, session_pending
+
+    importlib.reload(session_pending)
 
     sid = "voice-clarify-1"
     session_pending.clear(sid)
 
-    p1 = graphs.plan_dispatch("帮我写代码实现排序", sid)
+    # A coding ask with a concrete task body is complete: the one-shot
+    # path (step 2) dispatches directly and never clarifies.
+    complete = graphs.plan_dispatch("帮我写代码实现排序", sid)
+    assert complete["target"] == "hermes"
+    assert session_pending.get(sid) is None
+
+    # Bare coding ask (no task body) → secondary agent question.
+    p1 = graphs.plan_dispatch("帮我写代码", sid)
     assert p1["target"] == "clarify"
     assert "Hermes" in (p1.get("clarify_question") or "")
     assert session_pending.get(sid) is not None
@@ -31,7 +46,7 @@ def test_coding_triggers_clarify_then_resolves():
     p2 = graphs.plan_dispatch("一", sid)
     assert p2["target"] == "hermes"
     assert p2["agent"] == "hermes"
-    assert "排序" in (p2.get("original_text") or "")
+    assert "代码" in (p2.get("original_text") or "")
     assert session_pending.get(sid) is None
 
 

@@ -84,7 +84,9 @@ def test_rules_fast_path_code_and_usage():
     from aipc_agent.intent_classifier import rules_classify
 
     assert rules_classify("帮我写代码修 bug")["target"] == "hermes"
-    assert rules_classify("查一下用量")["target"] == "daily_assistant"
+    # DAILY is deliberately not keyword-routed (user decision 2026-07-10,
+    # intent_classifier module docstring): usage asks are model-classified.
+    assert rules_classify("查一下用量") is None
     assert rules_classify("你好")["target"] == "respond"
 
 
@@ -96,7 +98,10 @@ def test_fallback_long_markers_upgrade_worker():
     assert out["target"] in ("hermes", "daily_assistant")
 
 
-def test_plan_dispatch_uses_classifier():
+def test_plan_dispatch_uses_classifier(monkeypatch):
+    # Exercise the legacy classifier path; the authoritative router
+    # bypasses intent_classifier.classify entirely (graphs step 3).
+    monkeypatch.setenv("AIPC_ROUTER_AUTHORITATIVE", "0")
     from aipc_agent import graphs
 
     with patch(

@@ -6,9 +6,18 @@ import types
 from pathlib import Path
 
 
+class _FakeMemoryFactory:
+    # server.py annotates `_memory: Memory | None` eagerly (no future
+    # annotations import), so the fake must be a class for `X | None` to
+    # work on Python 3.12 (3.14 defers annotations and hid this).
+    @staticmethod
+    def from_config(config):
+        return None
+
+
 def _load_server_module(monkeypatch):
     fastapi = types.SimpleNamespace(FastAPI=lambda **kwargs: _FakeApp())
-    mem0 = types.SimpleNamespace(Memory=types.SimpleNamespace(from_config=lambda config: None))
+    mem0 = types.SimpleNamespace(Memory=_FakeMemoryFactory)
     pydantic = types.SimpleNamespace(BaseModel=_BaseModel)
     monkeypatch.setitem(sys.modules, "fastapi", fastapi)
     monkeypatch.setitem(sys.modules, "mem0", mem0)

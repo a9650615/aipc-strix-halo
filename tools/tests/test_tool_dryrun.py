@@ -152,7 +152,15 @@ def test_tool_node_path_with_mocked_llm():
         graph = da.daily_assistant()
         t0 = time.monotonic()
         result = graph.invoke(
-            {"text": "查一下用量", "session_id": "s-tool-loop", "messages": []}
+            {
+                "text": "查一下用量",
+                "session_id": "s-tool-loop",
+                "messages": [],
+                # DailyAssistantState requires these (production caller
+                # _daily_assistant_node always sets them from the envelope).
+                "data_scopes": ["prompt"],
+                "interaction": "foreground",
+            }
         )
         elapsed = time.monotonic() - t0
     assert elapsed < 20, f"tool loop too slow: {elapsed:.1f}s"

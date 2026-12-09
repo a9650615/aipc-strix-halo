@@ -27,7 +27,11 @@ def test_recall_passes_agent_id():
 
     def fake_post(path, payload, *, timeout=None):
         seen.append(payload)
-        return {"results": []}
+        # Non-empty primary-lane hit: recall() falls back to the chat lane
+        # only when the primary lane comes back empty (voice sessions).
+        if payload.get("agent_id") == m.AGENT_CHAT:
+            return {"results": []}
+        return {"results": [{"memory": "fact"}]}
 
     with patch.object(m, "_post", side_effect=fake_post):
         m.recall("quota", "voice-1", agent=m.AGENT_DAILY)
@@ -55,10 +59,10 @@ def test_agent_context_isolated_by_lane():
     assert "查用量" not in coder
 
 
-def test_try_direct_tool_off_by_default():
-    import os
-
+def test_try_direct_tool_off_by_default(monkeypatch):
     from aipc_agent.daily_assistant import try_direct_tool
 
-    os.environ.pop("AIPC_DAILY_DIRECT_TOOLS", None)
+    # Direct tools now default ON (clear single-tool asks must not wait);
+    # the off state is explicit opt-out via env =0.
+    monkeypatch.setenv("AIPC_DAILY_DIRECT_TOOLS", "0")
     assert try_direct_tool("查一下用量") is None

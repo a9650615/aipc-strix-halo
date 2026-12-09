@@ -41,16 +41,24 @@ _JOB_RE = re.compile(
     r"|哪些任务|哪些任務|什么任务|什麼任務|任务在跑|任務在跑|在忙什么|在忙什麼"
     r")"
 )
+# 写个/写一 only counts with a code noun nearby, so creative writing
+# (写一首诗, 写一个小故事) stays chat instead of escalating to coding.
+_CODE_NOUN = (
+    r"(?:函数|函數|函式|脚本|腳本|程序|程式|排序|方法|接口|介面|"
+    r"组件|元件|模块|模組|网站|網站|页面|頁面|app\b|api\b|class\b|function\b)"
+)
 _CODE_RE = re.compile(
     r"(?i)("
-    r"写代码|寫代碼|写程式|寫程式|写个|寫個|写一|寫一|实现|實現|refactor|debug|"
+    r"写代码|寫代碼|写程式|寫程式|实现|實現|refactor|debug|"
+    rf"(?:写|寫)(?:个|個)(?:[^，。！？\s]{{0,4}})?{_CODE_NOUN}|"
+    rf"(?:写|寫)一(?:个|個)?(?:[^，。！？\s]{{0,4}})?{_CODE_NOUN}|"
     r"修bug|改\s*bug|改bug|单元测试|單元測試|排序|快速排序|登录|登入|"
     r"function\b|class\b|python|typescript|编译|編譯"
     r")"
 )
 _SEARCH_RE = re.compile(
     r"(?i)("
-    r"查一下|搜一下|搜索|搜尋|google|查查|帮我查|幫我查|search\b|look up|"
+    r"查一下|搜一下|搜索|搜尋|google|查查|帮我查|幫我查|\bsearch\b|look up|"
     r"网上|網上|网页|網頁"
     r")"
 )

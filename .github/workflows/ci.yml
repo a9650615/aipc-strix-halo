@@ -26,10 +26,13 @@ jobs:
       - name: YAMLlint
         run: yamllint --config-file .yamllint.yaml modules .github
       - name: Pytest
-        run: >-
-          pytest tools/tests
-          modules/agent-orchestrator/tests
-          modules/dev-ai-codexbar-usage/tests
-          modules/system-aipc-portal/tests
-          modules/voice-pipecat/tests
-          --import-mode=importlib
+        # One invocation per suite: each suite inserts its own shipped-tree
+        # path at import time, so a single process lets collections pollute
+        # each other's sys.path/sys.modules (observed as namespace-package
+        # import errors that never happen standalone).
+        run: |
+          pytest tools/tests --import-mode=importlib -q
+          pytest modules/agent-orchestrator/tests --import-mode=importlib -q
+          pytest modules/dev-ai-codexbar-usage/tests --import-mode=importlib -q
+          pytest modules/system-aipc-portal/tests --import-mode=importlib -q
+          pytest modules/voice-pipecat/tests --import-mode=importlib -q
