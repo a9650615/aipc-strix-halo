@@ -593,7 +593,7 @@ aipc-strix-halo/
 | Screen-control agent capability | Privacy / safety sensitive | Explicit session gate (`agent screen on`); window blacklist (password managers, banking); audit log |
 | Image size with ROCm | Layer ~30 GB | Bake ROCm; keep model weights out via BTRFS bind mount; downloads are layer-diffs |
 | GitHub Actions free tier | 2000 min/month private | Keep `aipc` repo public; tracks zero cost at planned cadence |
-| AGPL / license drift across 40+ upstream tools | License obligations vary | Track in `docs/licenses.md`; user repo stays MIT |
+| AGPL / license drift across 40+ upstream tools | License obligations vary | Track upstream licenses in the module READMEs; user repo stays MIT |
 | User new to bootc / Universal Blue | Learning curve | Phase 0 documentation; emergency rollback `bootc switch ghcr.io/ublue-os/bazzite-dx:latest` always works |
 | Wiping Windows is destructive and irreversible | User loses pre-installed Windows; no in-place dual boot in v1 | §9.1 pre-flight checklist; BitLocker recovery key backed up; OEM key recorded; bazzite USB always re-installs |
 | Strix Halo Wi-Fi 7 firmware in older kernels | Possible no network at bazzite first boot if installer image lags | §9.4 fallback: USB-Ethernet adapter recommended for install day; kernel ≥ 6.14 in current bazzite-dx ships the firmware |
@@ -769,6 +769,6 @@ Render-verified only — no `bootc switch`, no hardware verification.
   `targets/` name (which elsewhere means generated renders). The path is
   fixed by OpenSpec specs and the root entry point; renaming is left to a
   spec change.
-- **`docs/recovery.md` never existed** (referenced from §9.7 and a
+- **A `recovery.md` doc never existed** (referenced from §9.7 and a
   phase-0 design doc). §9.7 now points at the live-hotfix/system-update
   docs; the historical design reference is left as history.
