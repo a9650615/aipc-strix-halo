@@ -5,35 +5,39 @@ set -eu
 
 echo "=== CodexBar GUI Module Verification ==="
 
+# Paths below are repo-root relative; anchor at the repo root derived
+# from this script's location so `aipc doctor` works from any cwd.
+this_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
+ROOT=$(CDPATH='' cd -- "$this_dir/../.." && pwd)
+cd "$ROOT"
+
 # Check module directory exists
 if [ ! -d "modules/dev-ai-codexbar-gui" ]; then
     echo "ERROR: module directory not found" >&2
     exit 1
 fi
 
-# Check required files exist
-required_files=(
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/__init__.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/tray_app.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/usage_panel.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/icon_updater.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/config_dialog.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/server_launcher.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/webapp.py"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar-gui-web.sh"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/systemd/user/codexbar-gui-web.service"
-    "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/pyproject.toml"
-    "modules/dev-ai-codexbar-gui/packages.txt"
-    "modules/dev-ai-codexbar-gui/post-install.sh"
-    "modules/dev-ai-codexbar-gui/verify.sh"
-)
-
-for file in "${required_files[@]}"; do
-    if [ ! -f "$file" ]; then
-        echo "ERROR: missing $file" >&2
+# Check required files exist (POSIX sh: no arrays; doctor runs /bin/sh)
+check_file() {
+    if [ ! -f "$1" ]; then
+        echo "ERROR: missing $1" >&2
         exit 1
     fi
-done
+}
+
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/__init__.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/tray_app.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/usage_panel.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/icon_updater.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/config_dialog.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/server_launcher.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar_gui/webapp.py"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/codexbar-gui-web.sh"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/systemd/user/codexbar-gui-web.service"
+check_file "modules/dev-ai-codexbar-gui/files/usr/lib/codexbar-gui/pyproject.toml"
+check_file "modules/dev-ai-codexbar-gui/packages.txt"
+check_file "modules/dev-ai-codexbar-gui/post-install.sh"
+check_file "modules/dev-ai-codexbar-gui/verify.sh"
 
 echo "✓ All required files present"
 

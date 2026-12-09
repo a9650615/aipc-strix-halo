@@ -11,6 +11,7 @@ References:
 - Linux Support: partial (OAuth requires device flow or CLI helper)
 """
 
+import asyncio
 import json
 import logging
 import os
@@ -266,7 +267,7 @@ class OpenAICodexProvider(BaseProvider):
                         return result.get("access_token")
                     return None
 
-            return asyncio_get_event_loop().run_until_complete(_do_refresh())
+            return asyncio.get_event_loop().run_until_complete(_do_refresh())
 
         except Exception as e:
             logger.debug(f"OpenAI token refresh failed: {e}")

@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-this_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
+this_dir=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 
 quadlet="$this_dir/quadlet/aipc-kokoro.container"
 [ -f "$quadlet" ] || {

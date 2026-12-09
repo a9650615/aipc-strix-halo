@@ -1,0 +1,8 @@
+extends: relaxed
+# modules/agent-code-shell/files/etc/aipc/distrobox/templates/agent-runtime.yaml
+# is a distrobox-assemble INI manifest despite the .yaml extension; the
+# path and INI format are fixed by
+# openspec/changes/phase-4-agent/specs/agent-runtime/spec.md (documented in
+# the file header). It is the one tracked *.yaml that is not YAML.
+ignore:
+  - modules/agent-code-shell/files/etc/aipc/distrobox/templates/agent-runtime.yaml

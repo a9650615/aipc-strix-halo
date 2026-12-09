@@ -11,11 +11,11 @@ The no-USB path stages the bazzite-dx installer from `docs/install-windows-direc
 
 ## Guided menu (recommended)
 
-The repo-root `Install-AIPC-Windows.ps1` provides a keyboard-operated guided flow:
+The repo-root `install-aipc-windows.ps1` provides a keyboard-operated guided flow:
 
 ```powershell
-Unblock-File .\Install-AIPC-Windows.ps1
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\Install-AIPC-Windows.ps1
+Unblock-File .\install-aipc-windows.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\install-aipc-windows.ps1
 ```
 
 Menu options:

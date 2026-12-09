@@ -6,7 +6,7 @@ The repo-root install entrypoints SHALL present a keyboard-operated guided flow 
 
 #### Scenario: Windows guide shows journey before mutation
 
-- **WHEN** `Install-AIPC-Windows.ps1` starts from the repository root
+- **WHEN** `install-aipc-windows.ps1` starts from the repository root
 - **THEN** it shows that the Windows side stages the installer only, that BIOS/boot test/Bazzite disk selection remain manual, and that the boot path still needs hardware verification before any destructive or boot-changing action is offered
 
 #### Scenario: Linux guide shows post-install bootstrap scope
@@ -63,7 +63,7 @@ The guided installer SHALL reuse existing backend scripts for execution and keep
 #### Scenario: Windows guide delegates to target script
 
 - **WHEN** the user selects Windows staging
-- **THEN** `Install-AIPC-Windows.ps1` invokes `targets/windows/install-windows.ps1` rather than duplicating download, checksum, disk, or rEFInd logic
+- **THEN** `install-aipc-windows.ps1` invokes `targets/windows/install-windows.ps1` rather than duplicating download, checksum, disk, or rEFInd logic
 
 #### Scenario: Linux guide delegates to bootstrap
 

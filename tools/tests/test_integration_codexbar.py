@@ -42,12 +42,12 @@ def unused_port() -> int:
 
 @pytest.fixture
 def cli_module_dir() -> Path:
-    return Path(__file__).parent.parent / "modules" / "dev-ai-codexbar-usage" / "files" / "usr" / "lib" / "aipc-codexbar-usage"
+    return Path(__file__).resolve().parents[2] / "modules" / "dev-ai-codexbar-usage" / "files" / "usr" / "lib" / "aipc-codexbar-usage"
 
 
 @pytest.fixture
 def gui_module_dir() -> Path:
-    return Path(__file__).parent.parent / "modules" / "dev-ai-codexbar-gui" / "files" / "usr" / "lib" / "codexbar-gui"
+    return Path(__file__).resolve().parents[2] / "modules" / "dev-ai-codexbar-gui" / "files" / "usr" / "lib" / "codexbar-gui"
 
 
 # ---------------------------------------------------------------------------

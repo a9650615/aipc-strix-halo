@@ -13,8 +13,8 @@ All capability proposals, implementation notes, and spec diffs live under [`open
 
 ```
 modules/          source of truth — one directory per capability module
-targets/          generated artefacts (bootc Containerfile, Ansible playbook)
-tools/            aipc CLI: render, doctor, secrets
+targets/          generated artefacts (bootc/ansible, gitignored) + windows/ installer source
+tools/            aipc CLI: render, doctor, secrets (tests in tools/tests/)
 secrets/          SOPS-encrypted secrets (age private key never in repo)
 docs/             long-form documentation
 .github/          CI workflows
@@ -45,8 +45,8 @@ The Strix Halo boot path still needs one hardware boot test for either path.
 **Windows** (from Administrator PowerShell):
 
 ```powershell
-Unblock-File .\Install-AIPC-Windows.ps1
-powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\Install-AIPC-Windows.ps1
+Unblock-File .\install-aipc-windows.ps1
+powershell -NoProfile -ExecutionPolicy RemoteSigned -File .\install-aipc-windows.ps1
 ```
 
 The guided menu offers:

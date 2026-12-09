@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 set -eu
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 LOGFILE="/var/log/aipc-bootstrap.log"
 PHASES_DONE=()
 PHASE_FAILED=""

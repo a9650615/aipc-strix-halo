@@ -2,7 +2,7 @@
 
 ### Requirement: One-Click No-USB Install Launcher
 
-A single elevated PowerShell entry script (`targets/windows/install-windows.ps1`) SHALL stage a no-USB bazzite-dx install from within Windows 11, performing the deterministic steps automatically (verified downloads, rEFInd install, disk partitioning, live-payload staging, boot-entry generation) and leaving only the physical steps (BIOS, one boot test, picking the installer disk) to the user. A repo-root `Install-AIPC-Windows.ps1` SHALL delegate to that script so a freshly cloned repo has an obvious Windows entrypoint. The script SHALL fail closed on any unsafe precondition, require acknowledgement that a WinRE System Image Backup exists before mutation, and SHALL NOT assert that the boot mechanism works on Strix Halo firmware.
+A single elevated PowerShell entry script (`targets/windows/install-windows.ps1`) SHALL stage a no-USB bazzite-dx install from within Windows 11, performing the deterministic steps automatically (verified downloads, rEFInd install, disk partitioning, live-payload staging, boot-entry generation) and leaving only the physical steps (BIOS, one boot test, picking the installer disk) to the user. A repo-root `install-aipc-windows.ps1` SHALL delegate to that script so a freshly cloned repo has an obvious Windows entrypoint. The script SHALL fail closed on any unsafe precondition, require acknowledgement that a WinRE System Image Backup exists before mutation, and SHALL NOT assert that the boot mechanism works on Strix Halo firmware.
 
 #### Scenario: Preflight refuses on unsafe state
 
@@ -46,7 +46,7 @@ A single elevated PowerShell entry script (`targets/windows/install-windows.ps1`
 
 #### Scenario: Repo-root Windows entrypoint delegates to the target script
 
-- **WHEN** `Install-AIPC-Windows.ps1` is run from the repository root in an Administrator PowerShell
+- **WHEN** `install-aipc-windows.ps1` is run from the repository root in an Administrator PowerShell
 - **THEN** it invokes `targets/windows/install-windows.ps1` with the provided arguments and does not duplicate installer logic
 
 ### Requirement: Linux Bootstrap Entrypoint
