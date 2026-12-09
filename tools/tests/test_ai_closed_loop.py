@@ -23,8 +23,12 @@ def _load_agent_module(name: str):
     spec = importlib.util.spec_from_file_location(f"aipc_agent_{name}_test", path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
-    # Ensure package parent for relative imports inside hermes_bridge/memory
-    sys.modules.setdefault("aipc_agent", type(sys)("aipc_agent"))
+    # Ensure package parent for relative imports inside hermes_bridge/memory.
+    # The stub needs a real __path__ or later `from aipc_agent import X`
+    # imports in this process fail with "unknown location".
+    pkg = sys.modules.setdefault("aipc_agent", type(sys)("aipc_agent"))
+    if not hasattr(pkg, "__path__"):
+        pkg.__path__ = [str(AGENT / "aipc_agent")]
     sys.modules[f"aipc_agent.{name}"] = mod
     spec.loader.exec_module(mod)
     return mod
@@ -76,14 +80,30 @@ def test_hermes_extract_answer_and_session_id():
     mem = types.ModuleType("aipc_agent.memory")
     mem.recall = lambda *a, **k: ""
     pkg = types.ModuleType("aipc_agent")
+    # Real __path__ so submodule imports (e.g. proc_reaper) resolve to the
+    # shipped tree instead of failing as an unknown-location namespace.
+    pkg.__path__ = [str(AGENT / "aipc_agent")]
     pkg.memory = mem
+    prev_pkg = sys.modules.get("aipc_agent")
+    prev_mem = sys.modules.get("aipc_agent.memory")
     sys.modules["aipc_agent"] = pkg
     sys.modules["aipc_agent.memory"] = mem
     spec = importlib.util.spec_from_file_location("hermes_bridge_under_test", path)
     assert spec and spec.loader
     mod = importlib.util.module_from_spec(spec)
     sys.modules["hermes_bridge_under_test"] = mod
-    spec.loader.exec_module(mod)
+    try:
+        spec.loader.exec_module(mod)
+    finally:
+        # Do not leave the stub package behind for later tests in-process.
+        if prev_pkg is None:
+            sys.modules.pop("aipc_agent", None)
+        else:
+            sys.modules["aipc_agent"] = prev_pkg
+        if prev_mem is None:
+            sys.modules.pop("aipc_agent.memory", None)
+        else:
+            sys.modules["aipc_agent.memory"] = prev_mem
 
     assert mod._extract_answer("hello\n\nSession ID: abc123xyz") == "hello"
     assert mod._extract_session_id("Session ID: abc123xyz") == "abc123xyz"
