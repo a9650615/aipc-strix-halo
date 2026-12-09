@@ -145,7 +145,7 @@ Side-effects:
 
 ---
 
-## 7. Module Inventory (46 modules across 7 phases)
+## 7. Module Inventory (60 module directories across 7 phases: 41 enabled, 19 disabled)
 
 Module structure (each module follows the same shape):
 
@@ -164,33 +164,37 @@ modules/<name>/
 
 ### Phase 0 — System Foundation
 
-| Module | Purpose |
-|---|---|
-| `system-unified-memory` | UMA min, `amdgpu.gttsize`, HSA env, "Mac-like" memory pool |
-| `system-base` | Base packages, locale, timezone, networking, firewalld profile |
-| `secrets-sops` | SOPS + age installation, key locations |
+| Module | Purpose | Status |
+|---|---|---|
+| `system-unified-memory` | UMA min, `amdgpu.gttsize`, HSA env, "Mac-like" memory pool | enabled |
+| `system-base` | Base packages, locale, timezone, networking, firewalld profile | enabled |
+| `secrets-sops` | SOPS + age installation, key locations | enabled |
+| `system-asus-input` | ASUS input-device support for the ROG Flow Z13 (GZ302EA) | enabled |
+| `system-hardware-power-guard` | Battery back-feed guard daemon: clamp CPU on weak AC, persist charge cap | enabled |
+| `system-suspend-gpu-guard` | Blocks suspend while the amdgpu compute queue is busy (AC only) | enabled |
+| `system-memory-oom-guard` | Unified-memory-aware OOM watchdog (total RAM pressure + swap) | disabled |
 
 ### Phase 1 — AI Runtime
 
-| Module | Purpose |
-|---|---|
-| `ai-rocm` | ROCm 7 stack (HIP runtime, rocm-smi, etc.) |
-| `ai-xdna` | amd-xdna driver + Lemonade SDK userspace |
-| `llm-litellm` | Gateway daemon + router config |
-| `llm-lemonade` | NPU inference service (small / routing models) |
-| `llm-ollama` | iGPU inference service — installed/enabled but idle as of 2026-07-05 (no aliases registered; Lemonade is the primary local backend, see `llm-lemonade`) |
-| `llm-vllm` | High-throughput / vision inference (on-demand) |
-| `llm-models` | `models.yaml` manifest + `aipc models sync` |
+| Module | Purpose | Status |
+|---|---|---|
+| `ai-rocm` | ROCm 7 stack (HIP runtime, rocm-smi, etc.) | disabled |
+| `ai-xdna` | amd-xdna driver + Lemonade SDK userspace | disabled |
+| `llm-litellm` | Gateway daemon + router config | enabled |
+| `llm-lemonade` | NPU inference service (small / routing models) | enabled |
+| `llm-ollama` | iGPU inference service — installed/enabled but idle as of 2026-07-05 (no aliases registered; Lemonade is the primary local backend, see `llm-lemonade`) | enabled |
+| `llm-vllm` | High-throughput / vision inference (on-demand) | disabled |
+| `llm-models` | `models.yaml` manifest + `aipc models sync` | enabled |
 
 ### Phase 2 — Knowledge & Memory
 
-| Module | Purpose |
-|---|---|
-| `db-postgres` | Postgres + pgvector quadlet |
-| `db-qdrant` | Qdrant quadlet |
-| `rag-embedder` | bge-m3 + reranker service |
-| `rag-ingest` | Watcher daemons: desktop docs, code repos, browser, screen+OCR, email+calendar |
-| `memory-mem0` | mem0 server, LiteLLM integration |
+| Module | Purpose | Status |
+|---|---|---|
+| `db-postgres` | Postgres + pgvector quadlet | enabled |
+| `db-qdrant` | Qdrant quadlet | disabled |
+| `rag-embedder` | bge-m3 + reranker service | enabled |
+| `rag-ingest` | Watcher daemons: desktop docs, code repos, browser, screen+OCR, email+calendar | disabled |
+| `memory-mem0` | mem0 server, LiteLLM integration | enabled |
 
 ### Phase 3 — Voice (closed loop + peers)
 
@@ -202,15 +206,16 @@ mic → SenseVoice :9001 → local intent (e.g. open portal) OR /chat :4100
       + notify · manage UI: system-aipc-portal :7080
 ```
 
-| Module | Purpose |
-|---|---|
-| `voice-pipecat` | One-shot loop client (`aipc-voice-once`), hotkey, local intents, TTS router |
-| `voice-wake` | openWakeWord (NPU, ONNX) + wake-word training docs |
-| `voice-stt-sensevoice` | SenseVoice-Small service (short utterance) — **hear** |
-| `voice-stt-paraformer` | Paraformer-zh-streaming service (long / dictation) |
-| `voice-tts-cosyvoice` | CosyVoice 2 service (Chinese clone TTS; preferred when ready) |
-| `voice-tts-kokoro` | Kokoro service (English + Chinese fallback) — **speak** |
-| `system-aipc-portal` | Localhost management homepage (`aipc portal`) — **manage** |
+| Module | Purpose | Status |
+|---|---|---|
+| `voice-pipecat` | One-shot loop client (`aipc-voice-once`), hotkey, local intents, TTS router | enabled |
+| `voice-wake` | openWakeWord (NPU, ONNX) + wake-word training docs | enabled |
+| `voice-audio-front` | Localhost audio front gate for the always-on voice loop | enabled |
+| `voice-stt-sensevoice` | SenseVoice-Small service (short utterance) — **hear** | enabled |
+| `voice-stt-paraformer` | Paraformer-zh-streaming service (long / dictation) | disabled |
+| `voice-tts-cosyvoice` | CosyVoice 2 service (Chinese clone TTS; preferred when ready) | disabled |
+| `voice-tts-kokoro` | Kokoro service (English + Chinese fallback) — **speak** | enabled |
+| `system-aipc-portal` | Localhost management homepage (`aipc portal`) — **manage** | enabled |
 
 Control plane: `aipc voice status|loop|start`, `aipc portal open`,  
 `aipc models use agent|122b|free|voice` (heavy LLMs only; `voice` frees
@@ -220,52 +225,56 @@ Canonical write-up: **`docs/voice-pipeline.md`** (closed-loop diagram, baseline 
 
 ### Phase 4 — Agent
 
-| Module | Purpose |
-|---|---|
-| `agent-orchestrator` | LangGraph `/chat` entry for the voice loop; default model `resident-small` (`AIPC_SUPERVISOR_MODEL` override); mem0 recall/remember |
-| `agent-code-shell` | Open Interpreter wrapper |
-| `agent-browser` | browser-use + Playwright |
-| `agent-screen-control` | Qwen2-VL + xdotool/ydotool + window blacklist + session gate |
-| `agent-tools-files` | File system tools |
-| `agent-tools-calendar` | Calendar + Email (CalDAV / IMAP) tools |
-| `agent-tools-search` | SearXNG self-host + search tool |
-| `agent-tools-usage` | AI coding usage/quota lookup for Daily Assistant (`usage_lookup`) |
-| `agent-mcp-gateway` | MCP server registry + gateway daemon |
-| `agent-gate` | Permission gate: grant/revoke/check/audit for risky actions (UNIX-socket RPC, `aipc-agent-gate.service`) |
+| Module | Purpose | Status |
+|---|---|---|
+| `agent-orchestrator` | LangGraph `/chat` entry for the voice loop; default model `resident-small` (`AIPC_SUPERVISOR_MODEL` override); mem0 recall/remember | enabled |
+| `assistant-aggregator` | Modular super-aggregator hub between the host assistant loop and pluggable backends | enabled |
+| `assistant-chatgpt` | Online ChatGPT backend (Playwright Chromium profile) for `assistant-aggregator` | enabled |
+| `agent-code-shell` | Open Interpreter wrapper | disabled |
+| `agent-browser` | browser-use + Playwright | disabled |
+| `agent-screen-control` | Qwen2-VL + xdotool/ydotool + window blacklist + session gate | enabled |
+| `agent-tools-files` | File system tools | enabled |
+| `agent-tools-calendar` | Calendar + Email (CalDAV / IMAP) tools | disabled |
+| `agent-tools-search` | SearXNG self-host + search tool | disabled |
+| `agent-tools-usage` | AI coding usage/quota lookup for Daily Assistant (`usage_lookup`) | enabled |
+| `agent-mcp-gateway` | MCP server registry + gateway daemon | disabled |
+| `agent-gate` | Permission gate: grant/revoke/check/audit for risky actions (UNIX-socket RPC, `aipc-agent-gate.service`) | enabled |
 
 ### Phase 5 — Gaming
 
-| Module | Purpose |
-|---|---|
-| `gaming-base` | gamescope session, controller mapping, HUD presets |
-| `gaming-ai-overlay` | In-game voice overlay (wake word stays active) + floating HUD |
-| `game-strategy-rag` | Smart-prompt strategy ingest (Fextralife / wikis / Chinese wikis) |
+| Module | Purpose | Status |
+|---|---|---|
+| `gaming-base` | gamescope session, controller mapping, HUD presets | disabled |
+| `gaming-ai-overlay` | In-game voice overlay (wake word stays active) + floating HUD | disabled |
+| `game-strategy-rag` | Smart-prompt strategy ingest (Fextralife / wikis / Chinese wikis) | disabled |
 
 ### Phase 6 — Dev
 
-| Module | Purpose |
-|---|---|
-| `dev-cli` | fish/gh/zoxide/bat/eza + fonts (build-time); starship/lazygit/ghostty/mise/atuin documented as manual installs |
-| `dev-editors` | Zed (primary) + VSCode (secondary), runtime Flatpak installs + fonts |
-| `dev-distrobox-templates` | Node, Python distrobox-assemble templates (INI syntax) |
-| `dev-ai-continue` | Continue.dev → LiteLLM config |
-| `dev-ai-cline` | Cline (VSCode) → LiteLLM config |
-| `dev-ai-aider` | Aider → LiteLLM config |
-| `dev-ai-goose` | Goose → LiteLLM + MCP config |
-| `dev-ai-claude-code` | Claude Code CLI |
-| `dev-ai-opencode` | OpenCode CLI → LiteLLM config |
-| `dev-ai-codexbar-usage` | CodexBar Python port — `aipc-usage` / `aipc usage show|cost|serve` provider windows |
-| `dev-ai-codexbar-gui` | CodexBar PySide6 tray GUI — polls local usage HTTP server |
-| `ccs` | CCS — multi-provider Claude Code/Codex/Droid switcher, `aipc` profile → LiteLLM |
-| `dev-ai-mcp-dev-servers` | GitHub / FS / Playwright MCP servers (disabled, blocked on phase-4-agent) |
+| Module | Purpose | Status |
+|---|---|---|
+| `dev-cli` | fish/gh/zoxide/bat/eza + fonts (build-time); starship/lazygit/ghostty/mise/atuin documented as manual installs | enabled |
+| `dev-editors` | Zed (primary) + VSCode (secondary), runtime Flatpak installs + fonts | enabled |
+| `dev-distrobox-templates` | Node, Python distrobox-assemble templates (INI syntax) | enabled |
+| `dev-ai-continue` | Continue.dev → LiteLLM config | enabled |
+| `dev-ai-cline` | Cline (VSCode) → LiteLLM config | enabled |
+| `dev-ai-aider` | Aider → LiteLLM config | enabled |
+| `dev-ai-goose` | Goose → LiteLLM + MCP config | enabled |
+| `dev-ai-claude-code` | Claude Code CLI | enabled |
+| `dev-ai-opencode` | OpenCode CLI → LiteLLM config | enabled |
+| `dev-ai-warp` | Warp AI-native terminal, installed from its own repo | enabled |
+| `dev-ai-hermes-webui` | Reproducible integration of the Hermes WebUI (local Hermes web UI) | enabled |
+| `dev-ai-codexbar-usage` | CodexBar Python port — `aipc-usage` / `aipc usage show|cost|serve` provider windows | enabled |
+| `dev-ai-codexbar-gui` | CodexBar PySide6 tray GUI — polls local usage HTTP server | enabled |
+| `ccs` | CCS — multi-provider Claude Code/Codex/Droid switcher, `aipc` profile → LiteLLM | enabled |
+| `dev-ai-mcp-dev-servers` | GitHub / FS / Playwright MCP servers (blocked on phase-4-agent) | disabled |
 
 ### Phase 7 — Ops
 
-| Module | Purpose |
-|---|---|
-| `ops-backup` | BTRFS snapshot policy (snapper) for mem0 / Qdrant / Postgres / `/home` |
-| `ops-doctor` | `aipc doctor` health check (rocm-smi, xdna-smi, service status, model presence) |
-| `ops-firstboot` | First-boot wizard (`aipc init`) — name, voice, models, Steam, API keys |
+| Module | Purpose | Status |
+|---|---|---|
+| `ops-backup` | BTRFS snapshot policy (snapper) for mem0 / Qdrant / Postgres / `/home` | disabled |
+| `ops-doctor` | `aipc doctor` health check (rocm-smi, xdna-smi, service status, model presence) | disabled |
+| `ops-firstboot` | First-boot wizard (`aipc init`) — name, voice, models, Steam, API keys | enabled |
 
 ---
 
@@ -280,8 +289,8 @@ Canonical write-up: **`docs/voice-pipeline.md`** (closed-loop diagram, baseline 
 ┌──────────┐  ┌──────────┐
 │ targets/ │  │ targets/ │
 │ bootc/   │  │ ansible/ │
-│ Container│  │ site.yml │
-│ file     │  │          │
+│ Container│  │ playbook │
+│ file     │  │ (gener.) │
 └────┬─────┘  └─────┬────┘
      │              │
      ▼              ▼
@@ -297,9 +306,19 @@ CI tags:
 
 | Tag | Refresh | Promotion |
 |---|---|---|
-| `:rolling` | Weekly (rebases on upstream bazzite-dx) | Automatic |
-| `:stable` | Monthly | Manual: re-tag the latest rolling that has passed `aipc doctor` |
-| `:YYYY-MM-DD` | Each successful build | Immutable, for rollback |
+| `:rolling` | Weekly (rebases on upstream bazzite-dx) | Automatic (main builds only) |
+| `:stable` | Monthly | Manual: re-tag the latest rolling that has passed `aipc doctor` (main dispatch only) |
+| `:YYYY-MM-DD` | Each successful build | Immutable, for rollback (main builds only) |
+| `:ci-pr-<n>` | Each pull-request build (push skipped for forks) | Test only; never boot aipc from it |
+| `:ci-test-<branch>-<date>` | Manual dispatch on a feature branch | Test only |
+
+Tag safety (since PR #1, see `docs/system-update.md`): only `main` builds may
+move the live `:rolling`/`:stable`/date tags. PR and feature-branch builds
+publish under `ci-*` tags so an unreviewed branch can never overwrite the
+image aipc is currently booted from. Rendered outputs are generated and
+gitignored: `targets/bootc/Containerfile` (workflow-local name;
+`aipc render bootc` default is `Containerfile.generated`) and
+`targets/ansible/site.generated.yml`.
 
 ---
 
@@ -488,7 +507,7 @@ At every step, the **previous deployment** stays bootable from GRUB. If anything
 4. Investigate, fix, retry bootc switch
 ```
 
-If both deployments are unbootable, the bazzite USB stick re-installs from scratch in 10 minutes. User data on `/var/home` and `/var/lib/aipc-models` survives a reinstall when the BTRFS layout is preserved (advanced; covered in `docs/recovery.md`).
+If both deployments are unbootable, the bazzite USB stick re-installs from scratch in 10 minutes. User data on `/var/home` and `/var/lib/aipc-models` survives a reinstall when the BTRFS layout is preserved (advanced; see `docs/live-hotfix-workflow.md` for the live-copy vs image-copy path rules and `docs/system-update.md` for the scripted update/rollback flow).
 
 ### 9.8 Time Estimate
 
@@ -532,24 +551,32 @@ Each failed item becomes an OpenSpec change before Phase 1 proceeds.
 ## 11. Repository Layout
 
 ```
-aipc_setup/
+aipc-strix-halo/
 ├── openspec/
-│   ├── project.md                 # this file
-│   ├── AGENTS.md                  # rules for AI working in this repo
-│   ├── specs/<capability>/        # per-capability specs (populated by archived changes)
-│   └── changes/<id>-<slug>/       # active change proposals
-├── modules/                       # 46 modules (see §7)
+│   ├── config.yaml                # OpenSpec project config
+│   ├── specs/<capability>/        # archived capability specs (populated on archive)
+│   └── changes/<id>-<slug>/       # change proposals (why/what/how/tasks + specs/)
+├── modules/                       # 60 module dirs, 41 enabled / 19 .disabled (see §7)
+│   └── <name>/                    # README.md + verify.sh required; renderer consumes
+│                                  # packages.txt, kargs.conf, files/, env/, quadlet/,
+│                                  # modprobe.d/, post-install.sh (see §14)
 ├── targets/
-│   ├── bootc/Containerfile        # primary render
-│   └── ansible/                   # fallback render
+│   ├── bootc/                     # GENERATED (gitignored): Containerfile[.generated]
+│   ├── ansible/                   # GENERATED (gitignored): site.generated.yml
+│   └── windows/                   # SOURCE (tracked): PS installer backend + preflight
 ├── tools/
-│   ├── aipc                       # CLI (init / doctor / models / image)
-│   └── bootstrap.sh               # thin wrapper → install-aipc-linux.sh --direct
-├── Install-AIPC-Windows.ps1       # guided Windows entry point (menu + USB SSD + no-USB)
+│   ├── pyproject.toml             # aipc CLI package (pip install -e tools → `aipc`)
+│   ├── aipc_lib/                  # CLI implementation (render, doctor, sync, voice…)
+│   ├── tests/                     # pytest suite run by CI (§14 test coverage)
+│   ├── check_repo_structure.py    # structure/reference gate run by CI (§14)
+│   ├── bootstrap.sh               # thin wrapper → install-aipc-linux.sh --direct
+│   └── system-update.sh           # scripted image update (see docs/system-update.md)
+├── install-aipc-windows.ps1       # guided Windows entry point (menu + USB SSD + no-USB)
 ├── install-aipc-linux.sh          # guided Linux entry point (menu + bootstrap phases)
-├── secrets/                       # SOPS-encrypted YAML (no plaintext)
-├── .github/workflows/             # CI: build + push :rolling, :stable, :YYYY-MM-DD
-├── docs/                          # human-facing docs (architecture diagrams, ADRs)
+├── secrets/                       # SOPS *.example templates only (no real secrets in repo)
+├── .github/workflows/             # ci.yml (lint-test) + build-image.yml (Build Image, §8 tags)
+├── docs/                          # human-facing docs; agent-log.md is append-only history
+├── CLAUDE.md / AGENTS.md          # twin AI-work rules (kept in sync by CI check, §14)
 └── README.md
 ```
 
@@ -587,3 +614,161 @@ A phase is complete when:
 5. A `:YYYY-MM-DD` immutable tag exists so the phase can be reverted to.
 
 Phase 7 (Ops) is "complete" continuously — backups, doctor, and first-boot must keep passing forever; their CI runs are gating for all later changes.
+
+---
+
+## 14. Repository Governance & Structure (2026-12-10 cleanup)
+
+This section is the repo map: what each part is for, who consumes it, why the
+tree had drifted out of shape by 2026-12-10, and which CI checks now keep it
+from drifting again. Change `openspec/changes/0024-repo-structure-cleanup/`
+is the record of this cleanup.
+
+### 14.1 Who consumes what (move paths only with all of these updated)
+
+| Path in repo | Consumed by | Lands in image at |
+|---|---|---|
+| `tools/` (whole dir) | `pip install -e tools` (CI, Build Image, `tools/build-local.sh`); `render_bootc.py`/`render_ansible.py` `COPY tools/ …` | `/usr/lib/aipc/tools/` (+ venv, `/usr/bin/aipc` symlink) |
+| `tools/aipc_lib/render_bootc.py` output | Build Image workflow → `targets/bootc/Containerfile` → buildah | Defines every `COPY` below |
+| `modules/<enabled>/packages.txt` | Both renderers (deduped `dnf5 install` / ansible `dnf`) | — (packages only) |
+| `modules/<enabled>/files/` | Renderer `COPY modules/<name>/files/ /` | Mirrored at same absolute path (`/usr/lib/aipc/…`, `/etc/aipc/…`, systemd units, …) |
+| `modules/<enabled>/env/` | Renderer | `/etc/aipc/env.d/<name>/` |
+| `modules/<enabled>/quadlet/` | Renderer | `/etc/containers/systemd/` |
+| `modules/<enabled>/modprobe.d/` | Renderer | `/etc/modprobe.d/` |
+| `modules/<enabled>/kargs.conf` | Renderer | `/usr/lib/bootc/kargs.d/<name>.toml` |
+| `modules/<enabled>/post-install.sh` | Renderer (build-time `RUN`, `dnf5` era) | Executed at build, not shipped |
+| `modules/<name>/verify.sh` | `aipc doctor` (`/bin/sh` + exit-code contract, CLAUDE.md §8) | Not shipped; runs from a checkout |
+| `modules/<name>/tests/` | pytest (only the suites listed in §14.4) | Not shipped |
+| `modules/<name>/selinux/*.te` | Review source; compiled `.pp` shipped under `files/usr/share/selinux/packages/` and `semodule -i`ed by `post-install.sh` | `/usr/share/selinux/packages/*.pp` |
+| `.disabled` marker file | `aipc_lib.modules.discover()` skips the module in both renders | Excluded from image |
+| `install-aipc-linux.sh` (root) | `tools/bootstrap.sh` (local exec + raw-URL fetch), README | Not shipped (host-side only) |
+| `install-aipc-windows.ps1` (root) | README guided flow; delegates to `targets/windows/install-windows.ps1` | Not shipped (Windows host only) |
+| `targets/windows/` | Root Windows entry point + specs (path fixed by OpenSpec) | Not shipped |
+| `targets/bootc/`, `targets/ansible/` | Generated by `aipc render …`; gitignored | — |
+| `secrets/*.yaml` (SOPS) | `secrets-sops` module decrypt unit at runtime | Encrypted blobs only; key never in repo/image |
+
+Installed-path families on the host (from `modules/*/files/` + unit
+`ExecStart=` lines): `/usr/lib/aipc/…`, `/usr/lib/aipc-agent/…`,
+`/usr/lib/aipc-voice/…`, `/usr/lib/aipc-mem0/…`, `/usr/lib/aipc-portal/…`,
+`/usr/lib/aipc-rag/…`, `/etc/aipc/…`. Host systemd units `ExecStart=` into
+those installed paths, not into a repo checkout (verified read-only
+2026-12-10; the only checkout references on the host are `Documentation=`
+links and comments — see §14.5). Moving a repo path therefore never requires
+moving an installed path, and vice versa: `files/` is the single mapping.
+
+### 14.2 Root causes (why it got messy)
+
+1. **A permanently red first CI step masked everything behind it.** `ruff
+   check tools` failed on `main` for months (121 findings), and GitHub stops
+   the job at the failed step — ShellCheck, YAMLlint and Pytest never ran in
+   CI, so their own debt (3 broken/erroring verify scripts, 1 YAML syntax
+   error, ~17–21 pytest failures) accumulated invisibly. Fixing the first
+   step without fixing the masked ones would still leave `lint-test` red.
+2. **No structure gate.** Module shape (`README.md`/`verify.sh`), the
+   enabled/disabled inventory in this file, twin-file sync
+   (`CLAUDE.md`/`AGENTS.md`, `.claude`/`.cline`/`.continue` skill mirrors)
+   and path references were enforced by convention only. The inventory
+   drifted to "46 modules" while the tree reached 60 directories.
+3. **Copy-paste as a distribution mechanism.** OpenSpec skills exist in
+   three harness trees, the rules file in two, and the `dev-ai-codexbar-usage`
+   package existed twice (`src/` for tests, `files/…` for the image) —
+   every fix had to be made twice (see the manual `diff` instruction in
+   `docs/superpowers/plans/2026-07-11-glm-tool.md`). One SELinux `.pp` was
+   also committed twice.
+4. **Tests grew in three places with different wiring.** `tools/tests/`
+   runs in CI; `modules/*/tests/` (307 test functions) and the root
+   `tests/` never ran anywhere. Several suites additionally assume host
+   state (live `/var/lib/aipc-agent` copies, installed agent requirements,
+   real usage files), so local results on the host differ from CI.
+5. **Unpinned lint tooling.** CI installed latest `ruff` every run, so the
+   enabled rule set could change under the repo without any commit.
+6. **Host checkout drift.** The machine-local checkout
+   (`~/aipc-strix-halo`) carried unpushed `main` commits while PR #1 merged
+   remotely, and live-hotfix copies under `/etc`/`/var/lib` diverge from
+   `files/` by design (see `docs/live-hotfix-workflow.md`). Two copies of
+   the truth invite fixing the wrong one.
+
+### 14.3 Prevention: what CI now checks
+
+`tools/check_repo_structure.py` (stdlib only, run by the `lint-test` job)
+fails when any of these break; keep this list and the script in sync:
+
+- Every `modules/<name>/` has `README.md` and `verify.sh`; every module
+  appears in §7 with a Status (`enabled`/`disabled`) matching its
+  `.disabled` marker.
+- The bootc render's `COPY` sources all exist in the checkout; literal
+  `modules/<name>/…` paths hard-coded in `tools/aipc_lib/*.py` exist.
+- `CLAUDE.md` and `AGENTS.md` stay in sync (agent-name tokens and blank
+  lines normalised); the five OpenSpec `SKILL.md` mirrors under
+  `.claude/skills/`, `.cline/skills/`, `.continue/skills/` stay identical.
+- Each `modules/*/selinux/*.te` has exactly one compiled `.pp` under that
+  module's `files/` tree, and no `.pp` lives outside a `files/` tree.
+- `modules/dev-ai-codexbar-usage/src/` does not reappear (single source is
+  `files/usr/lib/aipc-codexbar-usage/`); lockfiles have a sibling manifest
+  (no orphan `package-lock.json`); `docs/*.md` paths referenced from this
+  file and `README.md` exist; root installer entry points exist and
+  `tools/bootstrap.sh` fetches an existing filename.
+- ShellCheck covers every tracked `*.sh` (`-S warning`), not just
+  `verify.sh`/`post-install.sh`; YAMLlint uses `.yamllint.yaml` (relaxed +
+  one documented ignore: `agent-runtime.yaml` is distrobox INI by spec, not
+  YAML); `ruff check modules --select F821` ratchets undefined-name bugs in
+  shipped Python at zero, without requiring the full modules lint debt
+  (2,269 findings at cleanup time, mostly `UP*`/`BLE001` style — see §14.5)
+  to be paid first; the ruff version is pinned in CI.
+
+### 14.4 Test coverage (measured 2026-12-10)
+
+| Suite | Test functions | In CI? | Needs |
+|---|---|---|---|
+| `tools/tests/` (incl. moved `test_integration_codexbar`) | 476 + 11 | yes | tools deps + agent-orchestrator `requirements.txt` |
+| `modules/agent-orchestrator/tests/` | ~110 of 307 | yes | same agent requirements |
+| `modules/dev-ai-codexbar-usage/tests/` | 104 passed locally | yes | tools deps (imports the `files/` tree since cleanup) |
+| `modules/system-aipc-portal/tests/` | 7 passed locally | yes | tools deps |
+| `modules/voice-pipecat/tests/` | 2 files | yes (after conftest path fix) | tools deps; Qt parts skip without PySide6 |
+| `modules/dev-ai-codexbar-gui/tests/` | 61 collected | **no** | PySide6 + GUI libs — not installed in CI; documented exclusion |
+
+Pre-existing `tools/tests/` failures on `main` (host venv, tools deps only:
+21 failed / 431 passed / 26 skipped; with agent requirements installed:
+17 failed — mostly stale tests vs intentionally changed behaviour, masked
+for months by root cause #1) are being paid down test-side in the cleanup
+PR where the code change was intentional; the acceptance bar for pytest is
+zero regressions vs that baseline in the same environment, plus a green
+Pytest step in CI. Host-local numbers are not the CI truth: several suites
+import host live copies (`/var/lib/aipc-agent`) or read real user data
+files when present, so only the CI run (clean checkout, no host state)
+decides. Verification tiers per CLAUDE.md §9: this cleanup claims Static +
+Render-verified only — no `bootc switch`, no hardware verification.
+
+### 14.5 Known issues deliberately not fixed here
+
+- **Modules Python lint debt (2,269 findings).** `files/` Python ships in
+  the image; only undefined names (`F821`, 8 sites incl. 4 real
+  `NameError` paths) were fixed now. Ratchet plan: add rule families to the
+  CI `modules` select family-by-family (start: `F821` done; next `F401`,
+  `UP035`), fixing in `files/` only — never reintroduce a second source tree.
+- **Image ships `tools/tests/` and pip build leftovers** (`build/`,
+  `*.egg-info`) under `/usr/lib/aipc/tools/`. Harmless but untidy; needs a
+  `.containerignore`/cleanup step in `render_bootc.py` plus its tests —
+  separate change so image-content parity for this PR stays reviewable.
+- **Host checkout divergence.** `~/aipc-strix-halo` on aipc was 2 commits
+  ahead of `origin/main` at cleanup time (`0023-retire-voice-stack` +
+  retire-voice-units implementation touching `voice-audio-front/verify.sh`,
+  `voice-wake/verify.sh`, this file). Expect textual conflicts when those
+  land; the retire-stack direction supersedes this PR's syntax-only
+  `verify.sh` repairs. The checkout itself was not touched.
+- **Secrets pipeline unwired.** `secrets/` holds only `*.example`
+  templates; no real SOPS file or age key exists on the host (see
+  `docs/live-hotfix-workflow.md`). Needs key material only the owner has.
+- **OpenSpec backlog.** 46 change dirs, 1 archived, 1 capability spec
+  (`system-foundation`); three naming eras (`NNNN-…`, `phase-*`, bare
+  slugs) and a parallel track in `docs/superpowers/` (24 plan/spec files)
+  plus dated handoffs in `docs/`. Historical records stay put; new work
+  follows §2 (`NNNN-slug`, archive updates `specs/`). Renumbering history
+  would break links for no behavioural gain.
+- **`targets/windows/` is source, not a generated target**, despite the
+  `targets/` name (which elsewhere means generated renders). The path is
+  fixed by OpenSpec specs and the root entry point; renaming is left to a
+  spec change.
+- **`docs/recovery.md` never existed** (referenced from §9.7 and a
+  phase-0 design doc). §9.7 now points at the live-hotfix/system-update
+  docs; the historical design reference is left as history.
