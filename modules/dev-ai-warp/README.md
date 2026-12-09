@@ -6,7 +6,8 @@ Warp — AI-native terminal emulator (warp.dev), installed from its own repo.
 
 - Ships `/etc/yum.repos.d/warpdotdev.repo` as a static file (declarative;
   matches the `ai-rocm` pattern — no build-time `curl`).
-- Installs `warp-terminal` from that repo via `rpm-ostree install` in
+- Installs `warp-terminal` from that repo via `dnf5 install` (build-time;
+  `rpm-ostree install` only works on a booted ostree host) in
   `post-install.sh`.
 
 ## Configuring Warp's AI agent to use the LiteLLM gateway

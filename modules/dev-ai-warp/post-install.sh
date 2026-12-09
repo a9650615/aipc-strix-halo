@@ -14,4 +14,8 @@
 set -eu
 
 mkdir -p /var/opt
-rpm-ostree install -y warp-terminal
+# dnf5, not rpm-ostree: this runs inside a container build where the
+# system is not booted via libostree (see render_bootc.py).
+dnf5 install -y warp-terminal
+dnf5 clean all
+rm -rf /var/cache/libdnf5 /var/cache/dnf /var/log/dnf5.log /var/log/dnf.log

@@ -20,7 +20,7 @@ jobs:
           find modules \( -name 'verify.sh' -o -name 'post-install.sh' \) \
             -exec shellcheck -S warning {} +
           find modules -path '*/env/*.sh' -exec shellcheck -S warning {} +
-          shellcheck -S warning tools/bootstrap.sh
+          shellcheck -S warning tools/bootstrap.sh tools/system-update.sh
       - name: YAMLlint
         run: yamllint -d relaxed modules .github
       - name: Pytest

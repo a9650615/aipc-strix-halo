@@ -25,9 +25,25 @@ def render(
     lines.append(f"ENV AIPC_BUILD_DATE={build_date}")
     lines.append("")
 
-    all_pkgs = [pkg for m in mods for pkg in m.packages]
+    # Build-time package install must use dnf5, not rpm-ostree: inside a
+    # container build the system is not booted via libostree, so
+    # `rpm-ostree install` exits with "This system was not booted via
+    # libostree" (every weekly CI build failed this way from 2026-11-09,
+    # after bazzite-dx:stable moved to F45). rpm-ostree remains the tool
+    # for layered installs on the booted host; in a Containerfile the
+    # upstream-recommended spelling is dnf5 (ublue-os/image-template
+    # build.sh). Dedupe preserving order: several modules list the same
+    # package (e.g. python3-pyyaml) and dnf5 must not see repeats.
+    # Clean dnf cache/logs in the same layer or they bloat the image and
+    # trip `bootc container lint` warnings on /var.
+    all_pkgs = list(dict.fromkeys(pkg for m in mods for pkg in m.packages))
     if all_pkgs:
-        lines.append("RUN rpm-ostree install -y \\\n    " + " \\\n    ".join(all_pkgs))
+        lines.append(
+            "RUN dnf5 install -y \\\n    "
+            + " \\\n    ".join(all_pkgs)
+            + " \\\n    && dnf5 clean all"
+            + " \\\n    && rm -rf /var/cache/libdnf5 /var/cache/dnf /var/log/dnf5.log /var/log/dnf.log"
+        )
         lines.append("")
 
     # aipc CLI itself: not module-owned (tools/ lives at repo root), but every

@@ -8,7 +8,7 @@ amd-smi) and the HIP runtime that every GPU consumer links against.
 - Ships `/etc/yum.repos.d/rocm.repo` as a static file (declarative; no
   build-time `curl`).
 - Installs `rocm-smi`, `amd-smi`, and `rocm-hip-runtime` from that repo via
-  `rpm-ostree install` in `post-install.sh`. (Cannot go in `packages.txt`:
+  `dnf5 install` in `post-install.sh`. (Cannot go in `packages.txt`:
   the aggregated install at the top of the rendered Containerfile runs
   before per-module `files/` is copied in, so the repo isn't yet
   resolvable.)
@@ -34,5 +34,5 @@ AMD Ryzen AI MAX+ 395, gfx1151 iGPU, 128 GiB unified RAM. See `CLAUDE.md §6`.
 
 `.disabled` until an AI PC validates: (1) the `rocm.repo` baseurl + GPG key
 at `https://repo.radeon.com/rocm/rhel9/7.0/main` resolve against the bazzite-dx
-base, (2) `rpm-ostree install` of `rocm-hip-runtime` succeeds offline-cached,
+base, (2) `dnf5 install` of `rocm-hip-runtime` succeeds offline-cached,
 and (3) `rocm-smi --showproductname` reports `gfx1151` at runtime.
