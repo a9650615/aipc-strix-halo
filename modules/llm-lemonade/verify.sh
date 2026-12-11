@@ -105,3 +105,38 @@ for key in ('builtin.Gemma-4-26B-A4B-it-GGUF', 'user.Ornith-1.0-35B-AEON-Ultimat
     if '-np' not in args or '-kvu' not in args:
         sys.exit(1)
 " 2>/dev/null || fail "llm-lemonade: recipe_options.json missing -np/-kvu for coder-agentic/ornith-35b — see README's Concurrency section"
+
+# Qwen4 host-copy guard (0025): with --load-mode auto resolving to none
+# on this Vulkan device, Qwen4's host tensors (per_layer_token_embd
+# 13.1 GiB + token_embd) sit in anonymous memory on top of the GPU
+# weights (~16.9 GiB RssAnon+VmSwap measured 2026-12-11, see
+# docs/qwen4-host-copy-2026-12-11.md). configure-lemonade.sh pins
+# --load-mode mmap + --cache-ram 0 at every lemonade start; this check
+# fails if a present Qwen4 entry loses either flag (e.g. a dashboard
+# registry rewrite that landed without the ExecStartPre re-pin).
+ro_host=""
+for cand in /var/lib/aipc-lemonade/config/recipe_options.json /var/lib/aipc-lemonade/cache/recipe_options.json; do
+  if [ -f "$cand" ]; then ro_host=$cand; break; fi
+done
+if [ -n "$ro_host" ]; then
+  python3 - "$ro_host" <<'PYEOF' || fail "llm-lemonade: Qwen4 recipe_options missing '--load-mode mmap'/'--cache-ram 0' — deploy updated configure-lemonade.sh, then restart lemonade.service to re-pin (see docs/qwen4-host-copy-2026-12-11.md)"
+import json, sys
+with open(sys.argv[1], encoding="utf-8") as f:
+    d = json.load(f)
+def flag_value(tokens, name):
+    for i, tok in enumerate(tokens):
+        if tok == name and i + 1 < len(tokens):
+            return tokens[i + 1]
+        if tok.startswith(name + "="):
+            return tok.split("=", 1)[1]
+    return None
+for key in ("user.Qwen4-35B-A3B-Uncensored", "user.Qwen4-35B-A3B-Uncensored-MTP"):
+    entry = d.get(key) or {}
+    args = entry.get("llamacpp_args")
+    if not isinstance(args, str):
+        continue
+    tokens = args.split()
+    if flag_value(tokens, "--load-mode") != "mmap" or flag_value(tokens, "--cache-ram") != "0":
+        sys.exit(1)
+PYEOF
+fi

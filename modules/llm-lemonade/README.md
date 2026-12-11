@@ -99,6 +99,32 @@ unless they explicitly opt in later. Lemonade reports `last_use` as monotonic
 milliseconds, so the job compares it with the host monotonic clock and never
 unloads an entry whose status is `in_use`.
 
+## Qwen4 host copy: `--load-mode mmap` + `--cache-ram 0` (0025, 2026-12-11)
+
+The live Qwen4-35B llama-server held its GPU weights (~35 GiB GTT,
+normal) **and** a ~16.9 GiB host anonymous copy (`RssAnon` + `VmSwap`,
+`RssFile` ≈ 0, zram full). Root cause, measured with guarded
+user-layer probes (full numbers and live apply/rollback steps:
+`docs/qwen4-host-copy-2026-12-11.md`):
+
+- `--load-mode auto` resolves to `none` on this RADV/Vulkan device,
+  so CPU-buffer tensors are malloc-copied instead of mmap'd.
+  Qwen4's host tensors are `per_layer_token_embd` (13.1 GiB) +
+  `token_embd` (`llama-fit-params -ngl all`: Host model 13,700 MiB,
+  Vulkan0 model 20,628 MiB) — that allocation is the duplicate.
+- `--cache-ram 4096` adds up to 4 GiB of anonymous prompt cache.
+
+`configure-lemonade.sh` now pins `--load-mode mmap --cache-ram 0`
+into the two Qwen4 `recipe_options.json` entries on every service
+start (both the v11.6 `config/` and the older `cache/` layouts,
+idempotent, other entries untouched). Explicit `mmap` probe:
+`RssAnon` 0.24 GiB / `RssFile` 2.50 GiB / `VmSwap` 0, also after a
+real generation. `--no-host` was tested and rejected — it moves
+embedding tensors *into* the CPU buffer. `verify.sh` fails if a
+present Qwen4 entry loses either flag. Live apply (sudo + restart)
+is an operator step; production-scale before→after is verified
+there, not by the probes.
+
 ## 10.8.1 per-type `max_models` in `/api/v1/health` — no separate config key (2026-07-11)
 
 `/api/v1/health` reports `max_models: {llm, embedding, image, reranking,
