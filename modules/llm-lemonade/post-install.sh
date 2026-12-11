@@ -27,5 +27,25 @@ chmod 0755 /etc/aipc/llm-lemonade/lemonade-idle-release.py
 systemctl enable lemonade.service
 # Pin + warm resident-small (FLM) after lemonade so LRU cannot evict the
 # always-on NPU chat model (see ensure-resident-small.sh header).
-systemctl enable aipc-resident-small.service
-systemctl enable aipc-lemonade-idle-release.timer
+#
+# These two units ship under files/usr/lib/systemd/system/ and are enabled
+# with symlinks in /usr/lib/systemd/system/*.wants/ — NOT `systemctl
+# enable`, which writes symlinks into /etc. On 2026-11-29 a host /etc sync
+# (platform-release) rewrote /etc/systemd/system without this module's
+# units, deleting aipc-lemonade-idle-release.{service,timer} and
+# aipc-resident-small.service plus their /etc wants symlinks from the
+# booted deployment (the same-image staged deployment kept them). Image
+# /etc is also subject to ostree 3-way-merge deletion semantics, so a
+# local /etc deletion would persist across rebases. /usr/lib is immutable
+# image territory: neither sync nor merge can delete the units or their
+# enablement. (lemonade.service stays under files/etc/systemd/system/ —
+# its live /etc copy is intentionally host-customised; out of scope here.)
+mkdir -p /usr/lib/systemd/system/timers.target.wants \
+         /usr/lib/systemd/system/multi-user.target.wants \
+         /usr/lib/systemd/system/lemonade.service.wants
+ln -sf ../aipc-lemonade-idle-release.timer \
+  /usr/lib/systemd/system/timers.target.wants/aipc-lemonade-idle-release.timer
+ln -sf ../aipc-resident-small.service \
+  /usr/lib/systemd/system/multi-user.target.wants/aipc-resident-small.service
+ln -sf ../aipc-resident-small.service \
+  /usr/lib/systemd/system/lemonade.service.wants/aipc-resident-small.service

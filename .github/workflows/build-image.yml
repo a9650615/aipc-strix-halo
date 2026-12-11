@@ -78,6 +78,34 @@ jobs:
           containerfiles: targets/bootc/Containerfile
           layers: true
           oci: true
+      # Regression guard (2026-11-29 drift): the built image must carry
+      # llm-lemonade's idle-release + resident-small units in immutable
+      # /usr/lib/systemd/system/ with their enablement symlinks. Image
+      # /etc copies were deleted by a host sync and ostree 3-way merge
+      # would keep them deleted, so /etc presence is not accepted here.
+      - name: Verify image carries llm-lemonade units
+        run: |
+          ref=""
+          for cand in "${{ steps.build.outputs.image }}" \
+                      "${{ env.IMAGE }}:${{ steps.tags.outputs.primary }}" \
+                      "${{ env.REGISTRY }}/${{ env.IMAGE }}:${{ steps.tags.outputs.primary }}"; do
+            if podman image exists "$cand"; then ref="$cand"; break; fi
+          done
+          [ -n "$ref" ] || { echo "built image not found locally" >&2; podman images >&2; exit 1; }
+          cid=$(podman create "$ref")
+          podman export "$cid" | tar -tf - > /tmp/image-files.txt
+          podman rm "$cid"
+          while IFS= read -r f; do
+            grep -Fxq "$f" /tmp/image-files.txt || { echo "missing in built image: $f" >&2; exit 1; }
+          done <<EOF
+          usr/lib/systemd/system/aipc-lemonade-idle-release.service
+          usr/lib/systemd/system/aipc-lemonade-idle-release.timer
+          usr/lib/systemd/system/aipc-resident-small.service
+          usr/lib/systemd/system/timers.target.wants/aipc-lemonade-idle-release.timer
+          usr/lib/systemd/system/multi-user.target.wants/aipc-resident-small.service
+          usr/lib/systemd/system/lemonade.service.wants/aipc-resident-small.service
+          EOF
+          echo "llm-lemonade units + enablement symlinks present in built image"
       # Fork PRs get a read-only GITHUB_TOKEN and cannot push packages;
       # same-repo PRs (and all main builds) push their computed tags.
       - name: Login to ghcr.io

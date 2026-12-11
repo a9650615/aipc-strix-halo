@@ -158,6 +158,65 @@ def check_doc_links_and_entrypoints() -> None:
         fail(f"tools/bootstrap.sh fetches missing root file: {url_match.group(1)}")
 
 
+def check_llm_lemonade_unit_layout() -> None:
+    # Regression guard for the 2026-11-29 drift: aipc-lemonade-idle-release
+    # and aipc-resident-small shipped under files/etc/systemd/system/ and
+    # were deleted from the booted deployment's /etc by a host /etc sync
+    # (and ostree 3-way merge would have kept them deleted). They must
+    # ship under files/usr/lib/systemd/system/ with enablement symlinks
+    # created in /usr/lib/systemd/system/*.wants/ by post-install.sh, and
+    # verify.sh must hard-fail when they are missing or disabled (it was
+    # downgraded to a WARNING in 6b02001, silencing the only detector).
+    mod = ROOT / "modules" / "llm-lemonade"
+    usr_lib = mod / "files/usr/lib/systemd/system"
+    etc_sys = mod / "files/etc/systemd/system"
+    for unit in (
+        "aipc-lemonade-idle-release.service",
+        "aipc-lemonade-idle-release.timer",
+        "aipc-resident-small.service",
+    ):
+        if not (usr_lib / unit).is_file():
+            fail(
+                f"modules/llm-lemonade: {unit} must ship under "
+                "files/usr/lib/systemd/system/ (image /etc is sync- and "
+                "3-way-merge-deletable; see module README 2026-12-12)"
+            )
+        if (etc_sys / unit).exists():
+            fail(
+                f"modules/llm-lemonade: {unit} reappeared under "
+                "files/etc/systemd/system/ — single home is "
+                "files/usr/lib/systemd/system/"
+            )
+    post_install = (mod / "post-install.sh").read_text()
+    for wants in (
+        "timers.target.wants/aipc-lemonade-idle-release.timer",
+        "multi-user.target.wants/aipc-resident-small.service",
+        "lemonade.service.wants/aipc-resident-small.service",
+    ):
+        if f"/usr/lib/systemd/system/{wants}" not in post_install:
+            fail(
+                f"modules/llm-lemonade/post-install.sh: missing /usr/lib "
+                f"enablement symlink for {wants} (`systemctl enable` writes "
+                "fragile /etc symlinks)"
+            )
+    verify = (mod / "verify.sh").read_text()
+    if "WARNING aipc-lemonade-idle-release.timer unit not found" in verify:
+        fail(
+            "modules/llm-lemonade/verify.sh: missing idle-release timer was "
+            "downgraded to WARNING again — missing/disabled units are drift "
+            "and must hard-fail"
+        )
+    for unit in (
+        "aipc-lemonade-idle-release.timer",
+        "aipc-resident-small.service",
+    ):
+        if f"systemctl is-enabled --quiet {unit}" not in verify:
+            fail(
+                f"modules/llm-lemonade/verify.sh: no hard-fail enablement "
+                f"check for {unit}"
+            )
+
+
 CHECKS = (
     check_module_shape_and_inventory,
     check_render_copy_sources,
@@ -166,6 +225,7 @@ CHECKS = (
     check_selinux_single_pp,
     check_single_source_leftovers,
     check_doc_links_and_entrypoints,
+    check_llm_lemonade_unit_layout,
 )
 
 

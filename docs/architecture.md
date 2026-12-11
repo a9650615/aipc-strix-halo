@@ -710,6 +710,12 @@ fails when any of these break; keep this list and the script in sync:
   (no orphan `package-lock.json`); `docs/*.md` paths referenced from this
   file and `README.md` exist; root installer entry points exist and
   `tools/bootstrap.sh` fetches an existing filename.
+- `llm-lemonade`'s idle-release timer/service and `aipc-resident-small`
+  ship under `files/usr/lib/systemd/system/` with `/usr/lib/*.wants/`
+  enablement symlinks from `post-install.sh` (not image `/etc`, which a
+  host sync deleted on 2026-11-29), and its `verify.sh` hard-fails when
+  they are missing or disabled; the build-image workflow additionally
+  asserts the built image contains the units and wants symlinks.
 - ShellCheck covers every tracked `*.sh` (`-S warning`), not just
   `verify.sh`/`post-install.sh`; YAMLlint uses `.yamllint.yaml` (relaxed +
   one documented ignore: `agent-runtime.yaml` is distrobox INI by spec, not
