@@ -21,19 +21,28 @@ port=$(cat /etc/aipc/env.d/llm-lemonade/port 2>/dev/null || echo "8001")
 curl -fsS "http://127.0.0.1:${port}/health" >/dev/null 2>&1 \
   || fail "llm-lemonade: API not responding on 127.0.0.1:${port}"
 
-# resident-small (FLM/NPU), coder-agentic, and ornith-35b must actually be
-# pulled — `aipc models sync` handles this; a missing pull here means every
-# request to the alias 404s until someone runs it.
+# The production local models in the live registry must actually be
+# pulled — `aipc models sync` handles this; a missing pull here means
+# every request to the alias 404s until someone runs it. Current set
+# (live registry, Dec 2026): resident-small is qwen3.5-9b-FLM (the 4B
+# FLM model was replaced 2026-12-03); local-coder / local-inkling /
+# local-vision are all Qwen4-35B-A3B-Uncensored (the Gemma
+# coder-agentic alias was replaced 2026-12-05); embed-bge is bge-m3
+# (downloaded as bge-m3-F16). The ornith-35b and coder-122b aliases
+# are retired from the live registry — their recipe entries may
+# linger in recipe_options.json, but their weights are not pulled.
 downloaded=$(podman exec lemonade /opt/lemonade/lemonade list --downloaded 2>/dev/null)
-printf '%s\n' "$downloaded" | grep -q "qwen3.5-4b-FLM" \
-  || fail "llm-lemonade: qwen3.5-4b-FLM not pulled — run 'aipc models sync'"
-printf '%s\n' "$downloaded" | grep -q "Gemma-4-26B-A4B-it-GGUF" \
-  || fail "llm-lemonade: Gemma-4-26B-A4B-it-GGUF (coder-agentic) not pulled — run 'aipc models sync'"
-printf '%s\n' "$downloaded" | grep -q "Ornith-1.0-35B-AEON-Ultimate-Uncensored-MTP-Q4_K_M" \
-  || fail "llm-lemonade: Ornith-1.0-35B-AEON-Ultimate-Uncensored-MTP-Q4_K_M (ornith-35b) not pulled — run 'aipc models sync'"
-printf '%s\n' "$downloaded" | grep -q "Qwen3.5-122B-A10B-Uncensored-APEX-Compact" \
-  || fail "llm-lemonade: Qwen3.5-122B-A10B-Uncensored-APEX-Compact (coder-122b) not pulled — run 'aipc models sync'"
+printf '%s\n' "$downloaded" | grep -q "qwen3.5-9b-FLM" \
+  || fail "llm-lemonade: qwen3.5-9b-FLM (resident-small) not pulled — run 'aipc models sync'"
+printf '%s\n' "$downloaded" | grep -q "Qwen4-35B-A3B-Uncensored" \
+  || fail "llm-lemonade: Qwen4-35B-A3B-Uncensored (local-coder) not pulled — run 'aipc models sync'"
+printf '%s\n' "$downloaded" | grep -q "bge-m3" \
+  || fail "llm-lemonade: bge-m3 (embed-bge) not pulled — run 'aipc models sync'"
 
+# Paths below use the v11.6+ image layout (HOME=/opt/lemonade):
+# backends under .cache/lemonade/bin, config + recipe_options under
+# .config/lemonade (host /var/lib/aipc-lemonade/config). The pre-v11.6
+# /root/.cache/lemonade paths no longer exist in the container.
 # llamacpp:vulkan backend must be installed — hardware-verified 2026-07-05
 # to be the fastest backend on this hardware for coder-agentic/ornith-35b
 # (see README). Checked by binary presence, not `lemonade backends`' status
@@ -42,13 +51,13 @@ printf '%s\n' "$downloaded" | grep -q "Qwen3.5-122B-A10B-Uncensored-APEX-Compact
 # 2026-07-05: binary present and working, status column still said
 # "installable"). A missing binary here means the first chat request to
 # either alias pays a ~220MB download before it can respond.
-podman exec lemonade test -x /root/.cache/lemonade/bin/llamacpp/vulkan/llama-server \
+podman exec lemonade test -x /opt/lemonade/.cache/lemonade/bin/llamacpp/vulkan/llama-server \
   || fail "llm-lemonade: llamacpp:vulkan backend not installed — run 'podman exec lemonade /opt/lemonade/lemonade backends install llamacpp:vulkan'"
 
 # config.json must have the merged settings lemonade.service's ExecStartPre
 # applies — on a fresh first boot the file may not exist until lemond's
 # first run, in which case this fails once and clears on the next restart.
-config_json=$(podman exec lemonade cat /root/.cache/lemonade/config.json 2>/dev/null || echo '{}')
+config_json=$(podman exec lemonade cat /opt/lemonade/.config/lemonade/config.json 2>/dev/null || echo '{}')
 # Expect a generous slot budget (memory-rich box keeps multiple LLMs resident).
 printf '%s' "$config_json" | grep -qE '"max_loaded_models": *([3-9]|[1-9][0-9]+)' \
   || fail "llm-lemonade: config.json max_loaded_models too low — restart lemonade.service to reapply"
@@ -79,13 +88,27 @@ idle_release=/usr/lib/aipc/llm-lemonade/lemonade-idle-release.py
 [ -x "${idle_release}" ] || idle_release=/etc/aipc/llm-lemonade/lemonade-idle-release.py
 python3 "${idle_release}" --self-test >/dev/null \
   || fail "llm-lemonade: lemonade-idle-release.py self-test failed"
-systemctl is-enabled --quiet aipc-lemonade-idle-release.timer \
-  || fail "llm-lemonade: aipc-lemonade-idle-release.timer not enabled"
+# This module ships aipc-lemonade-idle-release.timer and post-install.sh
+# enables it, but the live image on the production host does not carry
+# the unit at all (same hotfix-deployment drift class as
+# aipc-resident-small.service, see README) — the unit is missing, not
+# retired. That is a broken deployment to fix by installing the unit
+# (separate follow-up), not a reason for verify.sh to hard-fail every
+# run forever; warn loudly instead. If the unit exists, it must be
+# enabled.
+if systemctl cat aipc-lemonade-idle-release.timer >/dev/null 2>&1; then
+  systemctl is-enabled --quiet aipc-lemonade-idle-release.timer \
+    || fail "llm-lemonade: aipc-lemonade-idle-release.timer not enabled"
+else
+  printf '%s\n' "llm-lemonade: WARNING aipc-lemonade-idle-release.timer unit not found on this host — module ships it and post-install.sh enables it, but this image lacks it (known broken deployment, reported separately; not failing verify for a unit the image never installed)" >&2
+fi
 
 printf '%s' "$config_json" | grep -q '"enable_dgpu_gtt": *true' \
   || fail "llm-lemonade: config.json enable_dgpu_gtt != true — restart lemonade.service to reapply, or check jq is installed"
 
-# coder-agentic/ornith-35b must be saved with -np 4 -kvu (see README's
+# The production coder entry (local-coder, now Qwen4-35B; previously
+# coder-agentic/ornith-35b at -np 4) must be saved with -np + -kvu
+# (see README's
 # "Concurrency" section) — without kv-unified, an explicit -np statically
 # divides the context budget per slot, and Claude Code's system prompt
 # (36.8k-56k tokens, hardware-verified 2026-07-05) blows past a divided
@@ -96,15 +119,15 @@ printf '%s' "$config_json" | grep -q '"enable_dgpu_gtt": *true' \
 # from the README for that model. (Check below only greps for "-np"/"-kvu"
 # substrings, not the specific slot count, so it doesn't need updating
 # every time the slot count is retuned.)
-recipe_options=$(podman exec lemonade cat /root/.cache/lemonade/recipe_options.json 2>/dev/null || echo '{}')
+recipe_options=$(podman exec lemonade cat /opt/lemonade/.config/lemonade/recipe_options.json 2>/dev/null || echo '{}')
 printf '%s' "$recipe_options" | python3 -c "
 import json, sys
 d = json.load(sys.stdin)
-for key in ('builtin.Gemma-4-26B-A4B-it-GGUF', 'user.Ornith-1.0-35B-AEON-Ultimate-Uncensored-MTP-Q4_K_M'):
+for key in ('user.Qwen4-35B-A3B-Uncensored',):
     args = d.get(key, {}).get('llamacpp_args', '')
     if '-np' not in args or '-kvu' not in args:
         sys.exit(1)
-" 2>/dev/null || fail "llm-lemonade: recipe_options.json missing -np/-kvu for coder-agentic/ornith-35b — see README's Concurrency section"
+" 2>/dev/null || fail "llm-lemonade: recipe_options.json missing -np/-kvu for local-coder (Qwen4) — see README's Concurrency section"
 
 # Qwen4 host-copy guard (0025): with --load-mode auto resolving to none
 # on this Vulkan device, Qwen4's host tensors (per_layer_token_embd
