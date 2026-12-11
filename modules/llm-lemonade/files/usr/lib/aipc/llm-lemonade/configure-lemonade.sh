@@ -28,7 +28,15 @@
 # avoids tmp_t entirely.
 set -eu
 
-CFG=/var/lib/aipc-lemonade/cache/config.json
+# Base dirs default to the live layout; env-overridable only so tests
+# can run this script against temp dirs (tools/tests). Lemonade
+# v11.6+ keeps config/recipe_options under config/ (host
+# /var/lib/aipc-lemonade/config, bind-mounted to
+# /opt/lemonade/.config/lemonade); the pre-v11.6 layout used cache/.
+CACHE_DIR=${AIPC_LEMONADE_CACHE_DIR:-/var/lib/aipc-lemonade/cache}
+CONFIG_DIR=${AIPC_LEMONADE_CONFIG_DIR:-/var/lib/aipc-lemonade/config}
+
+CFG=$CACHE_DIR/config.json
 
 if [ -f "$CFG" ]; then
   tmp=$(mktemp -p "$(dirname "$CFG")")
@@ -65,7 +73,7 @@ fi
 # Ensure coder-122b's Lemonade id is registered (weights live under HF hub
 # bind-mount; without this entry lemond 404s "Model was not found" even when
 # GGUF is on disk — hardware-verified 2026-07-16 dry-run).
-UM=/var/lib/aipc-lemonade/cache/user_models.json
+UM=$CACHE_DIR/user_models.json
 if [ -f "$UM" ]; then
   tmpu=$(mktemp -p "$(dirname "$UM")")
   jq '
@@ -83,3 +91,43 @@ if [ -f "$UM" ]; then
   ' "$UM" > "$tmpu"
   mv "$tmpu" "$UM"
 fi
+
+# Qwen4 host-copy pin (0025, measured 2026-12-11 — see
+# docs/qwen4-host-copy-2026-12-11.md): llama.cpp --load-mode auto
+# resolves to none on this RADV/Vulkan device, so Qwen4's host-assigned
+# tensors (per_layer_token_embd 13.1 GiB + token_embd) were malloc-copied
+# into anonymous memory (~16.9 GiB RssAnon+VmSwap with the 4 GiB prompt
+# cache) on top of the GPU weights. Pin --load-mode mmap (explicit mmap
+# is accepted with Vulkan present; CPU tensors become CPU_Mapped,
+# file-backed, evictable) and --cache-ram 0 (no anonymous KV copy; the
+# GPU KV pool already holds the working KV on this UMA box). Only the
+# two Qwen4 ids, only when the entry already carries a string
+# llamacpp_args; every other entry/flag is left untouched. Idempotent:
+# existing --load-mode/--cache-ram pairs are stripped before re-appending.
+pin_qwen4_recipe_options() {
+  ro=$1
+  [ -f "$ro" ] || return 0
+  tmpr=$(mktemp -p "$(dirname "$ro")")
+  if jq '
+    def pin_args:
+      (gsub("--load-mode[= ][^ ]+"; "")
+       | gsub("--cache-ram[= ][^ ]+"; "")
+       | gsub(" +"; " ")
+       | ltrimstr(" ")
+       | rtrimstr(" ")) + " --load-mode mmap --cache-ram 0"
+      | ltrimstr(" ");
+    def pin_entry($id):
+      if (has($id) and (.[$id].llamacpp_args | type == "string"))
+      then .[$id].llamacpp_args |= pin_args
+      else . end;
+    pin_entry("user.Qwen4-35B-A3B-Uncensored")
+    | pin_entry("user.Qwen4-35B-A3B-Uncensored-MTP")
+  ' "$ro" > "$tmpr"; then
+    mv "$tmpr" "$ro"
+  else
+    rm -f "$tmpr"
+  fi
+}
+
+pin_qwen4_recipe_options "$CONFIG_DIR/recipe_options.json"
+pin_qwen4_recipe_options "$CACHE_DIR/recipe_options.json"
