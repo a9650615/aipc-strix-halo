@@ -92,7 +92,7 @@ jobs:
             if podman image exists "$cand"; then ref="$cand"; break; fi
           done
           [ -n "$ref" ] || { echo "built image not found locally" >&2; podman images >&2; exit 1; }
-          cid=$(podman create "$ref")
+          cid=$(podman create --entrypoint /bin/true "$ref")
           podman export "$cid" | tar -tf - > /tmp/image-files.txt
           podman rm "$cid"
           while IFS= read -r f; do
