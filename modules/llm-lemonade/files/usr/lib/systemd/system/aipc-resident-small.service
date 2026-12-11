@@ -1,5 +1,5 @@
 [Unit]
-Description=AIPC: keep resident-small (gemma4-it-e4b-FLM) loaded and pinned on Lemonade
+Description=AIPC: keep resident-small (qwen3.5-9b-FLM) loaded and pinned on Lemonade
 Documentation=file:///usr/lib/aipc/llm-lemonade/ensure-resident-small.sh
 After=lemonade.service
 Requires=lemonade.service

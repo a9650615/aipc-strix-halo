@@ -451,3 +451,34 @@ automatically (`WantedBy=lemonade.service`) re-pinned `gemma4-it-e4b-FLM` on
 `recipe_options.json` on the mounted cache volume, independent of the
 `--rm` container's own lifecycle) before the watchdog's own chat-probe
 retries would have reported failure.
+
+## Idle-release timer + resident-small units missing on live host (2026-12-12)
+
+Both units shipped under `files/etc/systemd/system/` since 2026-07-12 and
+`post-install.sh` enabled them, yet the production host (bazzite) had
+neither file nor enablement symlink and the timer had never run. Evidence:
+the booted deployment's `/etc/systemd/system/` lacks the three units,
+while the same-image staged deployment (digest `120c0cf8…`) and the pinned
+August deployment both retain them with their `timers.target.wants/`
+symlink — so the image did carry them and the ostree `/etc` 3-way merge
+delivered them. The booted deployment's `/etc` was bulk-rewritten on
+2026-11-29 04:17 by the host platform-release sync, whose unit set does
+not include this module's units; files absent from that sync were deleted.
+Nothing noticed because pinning is silently covered by
+`aipc-resident-applier` and a missing idle-release timer is invisible
+(models simply stay loaded). `verify.sh` did hard-fail on the missing
+timer until PR #4 (`6b02001`) downgraded it to a WARNING.
+
+Fix: the three units now ship under `files/usr/lib/systemd/system/`
+(immutable image territory) with enablement symlinks in
+`/usr/lib/systemd/system/*.wants/` created by `post-install.sh` instead
+of `systemctl enable` (which writes deletable `/etc` symlinks; a local
+`/etc` deletion would also survive rebases via 3-way merge). `verify.sh`
+hard-fails again for missing/disabled timer and resident-small units.
+`tools/check_repo_structure.py` guards the layout and the build-image
+workflow asserts the built image carries the units and symlinks.
+`ensure-resident-small.sh`'s default model follows the live registry
+(`qwen3.5-9b-FLM` since 2026-12-03; `gemma4-it-e4b-FLM` is no longer
+downloaded). `lemonade.service` stays under `files/etc/systemd/system/`:
+its live `/etc` copy is intentionally host-customised (credential
+wrapper, extra mounts/ports) and shadows the image copy either way.

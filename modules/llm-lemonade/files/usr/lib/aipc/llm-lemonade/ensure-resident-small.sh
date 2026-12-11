@@ -1,10 +1,10 @@
 #!/bin/sh
 # ensure-resident-small.sh — keep the always-on NPU chat model loaded + pinned.
 #
-# Root cause (hardware 2026-07-10): Lemonade counts FLM (gemma4-it-e4b-FLM) in
-# the same "llm" LRU pool as Vulkan GGUFs. When max_loaded_models is full, LRU
-# evicts FLM:
-#   Slot limit reached for type llm, evicting LRU: gemma4-it-e4b-FLM
+# Root cause (hardware 2026-07-10): Lemonade counts FLM in the same "llm"
+# LRU pool as Vulkan GGUFs. When max_loaded_models is full, LRU evicts FLM:
+#   Slot limit reached for type llm, evicting LRU: <resident-small model>
+# (gemma4-it-e4b-FLM until 2026-12-03; qwen3.5-9b-FLM since — see verify.sh)
 # Then every resident-small request cold-loads or queues → voice「本地模型连不上」.
 #
 # Fix (Lemonade multi-model docs): POST /api/v1/load with "pinned": true so the
@@ -12,7 +12,7 @@
 set -eu
 
 BASE="${AIPC_LEMONADE_URL:-http://127.0.0.1:8001}"
-MODEL="${AIPC_RESIDENT_MODEL_ID:-gemma4-it-e4b-FLM}"
+MODEL="${AIPC_RESIDENT_MODEL_ID:-qwen3.5-9b-FLM}"
 
 log() { echo "ensure-resident-small: $*" >&2; }
 

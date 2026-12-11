@@ -88,20 +88,25 @@ idle_release=/usr/lib/aipc/llm-lemonade/lemonade-idle-release.py
 [ -x "${idle_release}" ] || idle_release=/etc/aipc/llm-lemonade/lemonade-idle-release.py
 python3 "${idle_release}" --self-test >/dev/null \
   || fail "llm-lemonade: lemonade-idle-release.py self-test failed"
-# This module ships aipc-lemonade-idle-release.timer and post-install.sh
-# enables it, but the live image on the production host does not carry
-# the unit at all (same hotfix-deployment drift class as
-# aipc-resident-small.service, see README) — the unit is missing, not
-# retired. That is a broken deployment to fix by installing the unit
-# (separate follow-up), not a reason for verify.sh to hard-fail every
-# run forever; warn loudly instead. If the unit exists, it must be
-# enabled.
-if systemctl cat aipc-lemonade-idle-release.timer >/dev/null 2>&1; then
-  systemctl is-enabled --quiet aipc-lemonade-idle-release.timer \
-    || fail "llm-lemonade: aipc-lemonade-idle-release.timer not enabled"
-else
-  printf '%s\n' "llm-lemonade: WARNING aipc-lemonade-idle-release.timer unit not found on this host — module ships it and post-install.sh enables it, but this image lacks it (known broken deployment, reported separately; not failing verify for a unit the image never installed)" >&2
-fi
+# The idle-release timer/service and aipc-resident-small.service ship
+# under /usr/lib/systemd/system/ (immutable image territory) with
+# enablement symlinks in /usr/lib/systemd/system/*.wants/, created by
+# post-install.sh. They deliberately do NOT live in /etc: a host /etc
+# sync on 2026-11-29 deleted the /etc copies and their /etc wants
+# symlinks from the booted deployment, and ostree 3-way merge would
+# have preserved that deletion across rebases. Missing or disabled
+# here is deployment drift, not a retired unit — hard fail so `aipc
+# doctor` surfaces it instead of silently never running the timer.
+systemctl cat aipc-lemonade-idle-release.timer >/dev/null 2>&1 \
+  || fail "llm-lemonade: aipc-lemonade-idle-release.timer unit missing — module ships it under /usr/lib/systemd/system/ (drift: check image contents / host /etc sync)"
+systemctl cat aipc-lemonade-idle-release.service >/dev/null 2>&1 \
+  || fail "llm-lemonade: aipc-lemonade-idle-release.service unit missing — module ships it under /usr/lib/systemd/system/"
+systemctl is-enabled --quiet aipc-lemonade-idle-release.timer \
+  || fail "llm-lemonade: aipc-lemonade-idle-release.timer not enabled"
+systemctl cat aipc-resident-small.service >/dev/null 2>&1 \
+  || fail "llm-lemonade: aipc-resident-small.service unit missing — module ships it under /usr/lib/systemd/system/ (drift: check image contents / host /etc sync)"
+systemctl is-enabled --quiet aipc-resident-small.service \
+  || fail "llm-lemonade: aipc-resident-small.service not enabled"
 
 printf '%s' "$config_json" | grep -q '"enable_dgpu_gtt": *true' \
   || fail "llm-lemonade: config.json enable_dgpu_gtt != true — restart lemonade.service to reapply, or check jq is installed"
